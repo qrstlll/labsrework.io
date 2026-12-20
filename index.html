@@ -148,7 +148,7 @@
 
     .progress-fill {
       height: 100%;
-      width: 16.6%;
+      width: 0%;
       background: var(--accent);
       border-radius: 999px;
       transition: width 0.25s ease;
@@ -508,7 +508,7 @@
       <div class="card">
         <div class="progress-top">
           <span>Прогрес здачі за графіком</span>
-          <strong id="progressLabel">2 / 12 етапів</strong>
+          <strong id="progressLabel">0 / 12 етапів</strong>
         </div>
         <div class="progress-bar">
           <div class="progress-fill" id="progressFill"></div>
@@ -663,7 +663,7 @@
         <button class="close-btn" onclick="closeModal()">✕</button>
       </div>
 
-      <div class="field-group">
+      <div class="field-group hidden" id="revisionFieldGroup">
         <div class="field-label">
           <span>Коментар / зауваження викладача</span>
         </div>
@@ -724,28 +724,65 @@
       tg.expand();
     }
 
-    const TASKS = [
-      { code: "1.3-1.4", title: "Задачі 1.3, 1.4", count: 2, stars: 70, uah: 60, status: "paid" },
-      { code: "1.5-1.6", title: "Задачі 1.5, 1.6", count: 2, stars: 70, uah: 60, status: "paid" },
-      { code: "4.5-4.8", title: "Задачі 4.5–4.8", count: 4, stars: 115, uah: 100, status: "current" },
-      { code: "4.9", title: "Задача 4.9", count: 1, stars: 45, uah: 40, status: "upcoming" },
-      { code: "2.1", title: "Задача 2.1 (Класи ФАЛ)", count: 1, stars: 45, uah: 40, status: "upcoming" },
-      { code: "2.2", title: "Задача 2.2", count: 1, stars: 45, uah: 40, status: "upcoming" },
-      { code: "2.3-2.4", title: "Задачі 2.3–2.4", count: 2, stars: 70, uah: 60, status: "upcoming" },
-      { code: "3.1-3.4", title: "Задачі 3.1–3.4", count: 4, stars: 115, uah: 100, status: "upcoming" },
-      { code: "3.5-3.8", title: "Задачі 3.5–3.8", count: 4, stars: 115, uah: 100, status: "upcoming" },
-      { code: "3.9-3.11", title: "Задачі 3.9–3.11", count: 3, stars: 95, uah: 80, status: "upcoming" },
-      { code: "3.12-3.15", title: "Задачі 3.12–3.15", count: 4, stars: 115, uah: 100, status: "upcoming" },
-      { code: "3.16", title: "Задача 3.16", count: 1, stars: 45, uah: 40, status: "upcoming" }
-    ];
+    function getPaidFromUrlAndStorage() {
+      const params = new URLSearchParams(window.location.search);
+      const rawPaid = params.get("paid");
+      if (rawPaid === null) {
+        try {
+          const saved = JSON.parse(localStorage.getItem("labsrework_paid") || "[]");
+          return new Set(Array.isArray(saved) ? saved : []);
+        } catch {
+          return new Set();
+        }
+      }
+      const fromUrl = rawPaid
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+      localStorage.setItem("labsrework_paid", JSON.stringify(fromUrl));
+      return new Set(fromUrl);
+    }
 
-    const PURCHASED = [
-      { code: "1.3-1.4", title: "Задачі 1.3, 1.4", orderId: "#101", date: "Оплачено" },
-      { code: "1.5-1.6", title: "Задачі 1.5, 1.6", orderId: "#102", date: "Оплачено" }
-    ];
+    const PAID_CODES = getPaidFromUrlAndStorage();
+
+    const TASKS = [
+      { code: "1.3-1.4", title: "Задачі 1.3, 1.4", count: 2, stars: 70, uah: 60 },
+      { code: "1.5-1.6", title: "Задачі 1.5, 1.6", count: 2, stars: 70, uah: 60 },
+      { code: "4.5-4.8", title: "Задачі 4.5–4.8", count: 4, stars: 115, uah: 100, isCurrentDefault: true },
+      { code: "4.9", title: "Задача 4.9", count: 1, stars: 45, uah: 40 },
+      { code: "2.1", title: "Задача 2.1 (Класи ФАЛ)", count: 1, stars: 45, uah: 40 },
+      { code: "2.2", title: "Задача 2.2", count: 1, stars: 45, uah: 40 },
+      { code: "2.3-2.4", title: "Задачі 2.3–2.4", count: 2, stars: 70, uah: 60 },
+      { code: "3.1-3.4", title: "Задачі 3.1–3.4", count: 4, stars: 115, uah: 100 },
+      { code: "3.5-3.8", title: "Задачі 3.5–3.8", count: 4, stars: 115, uah: 100 },
+      { code: "3.9-3.11", title: "Задачі 3.9–3.11", count: 3, stars: 95, uah: 80 },
+      { code: "3.12-3.15", title: "Задачі 3.12–3.15", count: 4, stars: 115, uah: 100 },
+      { code: "3.16", title: "Задача 3.16", count: 1, stars: 45, uah: 40 }
+    ].map(t => ({
+      ...t,
+      status: PAID_CODES.has(t.code) ? "paid" : (t.isCurrentDefault ? "current" : "upcoming")
+    }));
+
+    const PURCHASED = TASKS
+      .filter(t => t.status === "paid")
+      .map(t => ({
+        code: t.code,
+        title: t.title,
+        orderId: "підтверджено",
+        date: "Оплачено"
+      }));
 
     let currentFilter = "all";
     let activeOrder = null;
+
+    function updateProgress() {
+      const done = PURCHASED.length;
+      const total = TASKS.length;
+      const label = document.getElementById("progressLabel");
+      const fill = document.getElementById("progressFill");
+      if (label) label.textContent = `${done} / ${total} етапів`;
+      if (fill) fill.style.width = `${Math.round((done / total) * 100)}%`;
+    }
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -942,6 +979,10 @@
 
     function renderPurchased() {
       const container = document.getElementById("purchasedList");
+      if (!PURCHASED.length) {
+        container.innerHTML = '<div style="font-size:13px; color:var(--text-secondary);">Ще немає куплених завдань.</div>';
+        return;
+      }
       container.innerHTML = PURCHASED.map(item => `
         <div class="purchased-card">
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -949,7 +990,7 @@
             <span class="badge badge-paid">${escapeHtml(item.date)}</span>
           </div>
           <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
-            Код: ${escapeHtml(item.code)} · Замовлення ${escapeHtml(item.orderId)}
+            Код: ${escapeHtml(item.code)} · ${escapeHtml(item.orderId)}
           </div>
           <div class="purchased-actions">
             <button class="btn-mini js-rev" data-code="${escapeHtml(item.code)}">Надіслати правки</button>
@@ -975,7 +1016,14 @@
         ? `Правки: ${task.title}`
         : `Замовити: ${task.title}`;
       document.getElementById("modalSubtitle").textContent = `Блок ${task.code} · ${task.count} задач(і)`;
-      document.getElementById("revisionInput").value = "";
+
+      const revGroup = document.getElementById("revisionFieldGroup");
+      const revInput = document.getElementById("revisionInput");
+      revInput.value = "";
+      if (revGroup) {
+        revGroup.classList.toggle("hidden", !isRevision);
+      }
+
       document.getElementById("confirmOrderBtn").textContent = isRevision
         ? "Надіслати правки"
         : `Оплатити зірками · ${task.stars} ⭐`;
@@ -995,7 +1043,9 @@
 
     function confirmOrder() {
       if (!activeOrder) return;
-      const revision_note = sanitizeText(document.getElementById("revisionInput").value, 800);
+      const revision_note = activeOrder.isRevision
+        ? sanitizeText(document.getElementById("revisionInput").value, 800)
+        : "";
 
       if (activeOrder.isRevision && !revision_note) {
         showToast("Опиши, що потрібно виправити");
@@ -1093,6 +1143,7 @@
       inpGroupEl.value = normalizeGroupInput(inpGroupEl.value);
     });
 
+    updateProgress();
     loadProfile();
     renderTasks();
     renderPurchased();
