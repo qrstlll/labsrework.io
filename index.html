@@ -31,6 +31,7 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       line-height: 1.45;
+      touch-action: manipulation;
     }
 
     .container {
@@ -372,7 +373,6 @@
       color: var(--text-secondary);
     }
 
-    /* Нижня навігація: більші кнопки + компактні SVG-іконки */
     .bottom-nav {
       position: fixed;
       left: 0;
@@ -439,6 +439,8 @@
     .modal-sheet {
       width: 100%;
       max-width: 520px;
+      max-height: 82dvh;
+      overflow-y: auto;
       background: var(--surface);
       border-top: 1px solid var(--border);
       border-radius: 20px 20px 0 0;
@@ -502,7 +504,6 @@
       </div>
     </div>
 
-    <!-- TAB 1: Графік -->
     <section id="tab-schedule">
       <div class="card">
         <div class="progress-top">
@@ -523,9 +524,7 @@
       <div id="tasksList"></div>
     </section>
 
-    <!-- TAB 2: Профіль -->
     <section id="tab-profile" class="hidden">
-      <!-- Згорнутий вигляд (показується після збереження) -->
       <div class="card hidden" id="profileSummaryCard">
         <div class="profile-summary-head">
           <div>
@@ -555,24 +554,23 @@
         </div>
       </div>
 
-      <!-- Форма редагування -->
       <div class="card" id="profileFormCard">
         <div style="font-weight:700; margin-bottom:10px;">Дані студента</div>
         <div class="field-group">
-          <div class="field-label"><span>ПІБ / Ініціали</span></div>
-          <input class="input-field" id="inpName" maxlength="80" placeholder="Волошин Д.В." />
+          <div class="field-label"><span>ПІБ / Ініціали</span><span>допускаються цифри</span></div>
+          <input class="input-field" id="inpName" enterkeyhint="done" maxlength="80" placeholder="Волошин Д.В." />
         </div>
         <div class="field-group">
-          <div class="field-label"><span>Група</span></div>
-          <input class="input-field" id="inpGroup" maxlength="20" placeholder="КІ-202" />
+          <div class="field-label"><span>Група</span><span>формат: КІ-204</span></div>
+          <input class="input-field" id="inpGroup" enterkeyhint="done" maxlength="6" pattern="[А-ЯІЇЄҐA-Z]{2}-[0-9]{3}" placeholder="КІ-204" />
         </div>
         <div class="field-group">
           <div class="field-label"><span>Варіант</span></div>
-          <input class="input-field" id="inpVariant" maxlength="10" placeholder="B6" />
+          <input class="input-field" id="inpVariant" enterkeyhint="done" maxlength="10" placeholder="B6" />
         </div>
         <div class="field-group">
-          <div class="field-label"><span>Коди літер</span></div>
-          <input class="input-field" id="inpCodes" maxlength="120" placeholder="В=77, О=96, Л=76..." />
+          <div class="field-label"><span>Коди літер</span><span>до 40 символів</span></div>
+          <input class="input-field" id="inpCodes" enterkeyhint="done" maxlength="40" placeholder="В=77, О=96, Л=76, Ш=54, И=59, Н=36" />
         </div>
         <div class="btn-row">
           <button class="btn-primary" onclick="saveProfile()">Зберегти дані</button>
@@ -593,9 +591,12 @@
           <p style="margin-bottom:0;"><strong>Куди приходить файл?</strong> У чат із <strong>@LabsReworkBot</strong> після підтвердження замовлення.</p>
         </div>
       </details>
+
+      <div style="margin-top: 12px;">
+        <button class="btn-secondary" type="button" onclick="openTicketModal()">🎫 Написати тікет в адмінку</button>
+      </div>
     </section>
 
-    <!-- TAB 3: Підписка -->
     <section id="tab-subscription" class="hidden">
       <div class="sub-card">
         <div style="font-size:12px; color:var(--accent); font-weight:700;">ЩОТИЖНЕВИЙ АБОНЕМЕНТ</div>
@@ -606,7 +607,7 @@
           <li>Врахування зауважень викладача</li>
           <li>Нагадування перед захистом</li>
         </ul>
-        <button class="btn-secondary" onclick="orderSubscription('4w', 210)">Оформити 4 тижні</button>
+        <button class="btn-secondary" onclick="orderSubscription('4w', 210)">Оформити за 210 ⭐</button>
       </div>
 
       <div class="sub-card" style="border-color: var(--accent);">
@@ -618,7 +619,7 @@
           <li>Пріоритетна підготовка звітів</li>
           <li>Оперативні правки за зауваженнями</li>
         </ul>
-        <button class="btn-primary" onclick="orderSubscription('12w', 590)">Оформити 12 тижнів</button>
+        <button class="btn-primary" onclick="orderSubscription('12w', 590)">Оформити за 590 ⭐</button>
       </div>
 
       <div class="card" style="font-size:12px; color:var(--text-secondary);">
@@ -627,7 +628,6 @@
     </section>
   </div>
 
-  <!-- Нижня навігація -->
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="schedule" onclick="switchTab('schedule')">
       <svg viewBox="0 0 24 24">
@@ -653,7 +653,6 @@
     </button>
   </nav>
 
-  <!-- Модальне вікно замовлення / правок -->
   <div class="modal-backdrop" id="orderModal" onclick="closeModalOnBackdrop(event)">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -676,10 +675,45 @@
         ></textarea>
       </div>
 
-      <button class="btn-primary" id="confirmOrderBtn" onclick="confirmOrder()">Оплатити</button>
+      <button class="btn-primary" id="confirmOrderBtn" onclick="confirmOrder()">Оплатити зірками</button>
       <div style="text-align:center; font-size:11px; color:var(--text-secondary); margin-top:8px;">
         Сервіс не несе відповідальності за оцінку.
       </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="ticketModal" onclick="closeTicketModalOnBackdrop(event)">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <div style="font-weight:700; font-size:16px;">Тікет в адмінку</div>
+          <div style="font-size:12px; color:var(--text-secondary);">Питання, оплата або проблема з доступом</div>
+        </div>
+        <button class="close-btn" type="button" onclick="closeTicketModal()">✕</button>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label"><span>Тема</span></div>
+        <input
+          class="input-field"
+          id="ticketSubject"
+          enterkeyhint="done"
+          maxlength="80"
+          placeholder="Наприклад: не прийшов файл або питання по оплаті"
+        />
+      </div>
+
+      <div class="field-group">
+        <div class="field-label"><span>Опис проблеми</span></div>
+        <textarea
+          class="textarea-field"
+          id="ticketMessage"
+          maxlength="800"
+          placeholder="Опиши детально, що сталося..."
+        ></textarea>
+      </div>
+
+      <button class="btn-primary" type="button" onclick="sendTicket()">Надіслати тікет</button>
     </div>
   </div>
 
@@ -713,7 +747,6 @@
     let currentFilter = "all";
     let activeOrder = null;
 
-    // Безпечне екранування проти XSS при виводі користувацьких даних
     function escapeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -735,6 +768,14 @@
       el.textContent = msg;
       el.classList.add("show");
       setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function sendToBot(payload, fallbackMsg) {
+      if (tg && typeof tg.sendData === "function") {
+        tg.sendData(JSON.stringify(payload));
+      } else {
+        showToast(fallbackMsg);
+      }
     }
 
     function getSavedProfile() {
@@ -791,14 +832,39 @@
       }
     }
 
+    const GROUP_REGEX = /^[А-ЯІЇЄҐA-Z]{2}-\d{3}$/;
+    const LETTER_CODES_REGEX = /^(?=.{1,40}$)[А-ЯІЇЄҐA-Z]=\d{1,3}(?:,\s*[А-ЯІЇЄҐA-Z]=\d{1,3})*$/;
+
+    function normalizeGroupInput(raw) {
+      const cleaned = sanitizeText(raw, 10)
+        .toUpperCase()
+        .replace(/[^А-ЯІЇЄҐA-Z0-9-]/g, "");
+      const compact = cleaned.replace(/-/g, "");
+      if (/^[А-ЯІЇЄҐA-Z]{2}\d{3}$/.test(compact)) {
+        return `${compact.slice(0, 2)}-${compact.slice(2)}`;
+      }
+      return cleaned.slice(0, 6);
+    }
+
     function saveProfile() {
+      dismissKeyboard();
       const full_name = sanitizeText(document.getElementById("inpName").value, 80);
-      const group_name = sanitizeText(document.getElementById("inpGroup").value, 20).toUpperCase();
+      const group_name = normalizeGroupInput(document.getElementById("inpGroup").value);
       const variant = sanitizeText(document.getElementById("inpVariant").value, 10).toUpperCase();
-      const letter_codes = sanitizeText(document.getElementById("inpCodes").value, 120);
+      const letter_codes = sanitizeText(document.getElementById("inpCodes").value, 40).toUpperCase();
 
       if (!full_name || !group_name || !variant) {
         showToast("Заповни ПІБ, групу та варіант");
+        return;
+      }
+
+      if (!GROUP_REGEX.test(group_name)) {
+        showToast("Група має бути у форматі КІ-204 або ФН-306");
+        return;
+      }
+
+      if (!letter_codes || !LETTER_CODES_REGEX.test(letter_codes)) {
+        showToast("Коди літер: до 40 симв., як на фоні");
         return;
       }
 
@@ -812,15 +878,11 @@
 
       localStorage.setItem("labsrework_profile", JSON.stringify(profile));
       renderProfileSummary(profile);
-
-      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        tg.sendData(JSON.stringify(profile));
-      } else {
-        showToast("Дані збережено");
-      }
+      sendToBot(profile, "Дані збережено");
     }
 
     function switchTab(tab) {
+      dismissKeyboard();
       ["schedule", "profile", "subscription"].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
       });
@@ -860,8 +922,8 @@
               <div class="task-meta">Блок ${escapeHtml(t.code)} · ${t.count} задач(і)</div>
             </div>
             <div class="price-box">
-              <div class="price-stars">${isPaid ? "Правки" : t.stars + " ⭐"}</div>
-              <div class="price-uah">${isPaid ? "відкрити" : t.uah + " грн"}</div>
+              <div class="price-stars">${isPaid ? "Куплено" : t.stars + " ⭐"}</div>
+              <div class="price-uah">${isPaid ? "у профілі" : t.uah + " грн"}</div>
             </div>
           </div>
         `;
@@ -869,7 +931,11 @@
 
       list.querySelectorAll(".task-item").forEach(el => {
         el.addEventListener("click", () => {
-          openOrderModal(el.dataset.code, el.dataset.paid === "1");
+          if (el.dataset.paid === "1") {
+            showToast("Правки доступні у вкладці Профіль");
+            return;
+          }
+          openOrderModal(el.dataset.code, false);
         });
       });
     }
@@ -912,12 +978,13 @@
       document.getElementById("revisionInput").value = "";
       document.getElementById("confirmOrderBtn").textContent = isRevision
         ? "Надіслати правки"
-        : `Оплатити · ${task.stars} ⭐`;
+        : `Оплатити зірками · ${task.stars} ⭐`;
 
       document.getElementById("orderModal").classList.add("open");
     }
 
     function closeModal() {
+      dismissKeyboard();
       document.getElementById("orderModal").classList.remove("open");
       activeOrder = null;
     }
@@ -939,34 +1006,92 @@
         action: "order",
         task_code: activeOrder.code,
         revision_note,
-        free_revision_request: activeOrder.isRevision
+        free_revision_request: activeOrder.isRevision,
+        pay_method: activeOrder.isRevision ? "free_revision" : "stars_xtr"
       };
 
-      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        tg.sendData(JSON.stringify(payload));
-      } else {
-        showToast(activeOrder.isRevision ? "Правки надіслано" : "Запит на оплату сформовано");
-      }
+      sendToBot(
+        payload,
+        activeOrder.isRevision ? "Правки надіслано" : `Рахунок на ${activeOrder.stars} ⭐ сформовано`
+      );
       closeModal();
     }
 
     function redownload(code) {
-      const payload = { action: "redownload", task_code: code };
-      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        tg.sendData(JSON.stringify(payload));
-      } else {
-        showToast(`Запит на повторне завантаження ${code}`);
-      }
+      sendToBot({ action: "redownload", task_code: code }, `Запит на повторне завантаження ${code}`);
     }
 
     function orderSubscription(plan, stars) {
-      const payload = { action: "subscription", plan, stars };
-      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        tg.sendData(JSON.stringify(payload));
-      } else {
-        showToast(`Обрано підписку ${plan} (${stars} ⭐)`);
+      sendToBot(
+        { action: "subscription", plan, stars, pay_method: "stars_xtr" },
+        `Рахунок на підписку ${plan} (${stars} ⭐)`
+      );
+    }
+
+    function openTicketModal() {
+      dismissKeyboard();
+      document.getElementById("ticketSubject").value = "";
+      document.getElementById("ticketMessage").value = "";
+      document.getElementById("ticketModal").classList.add("open");
+    }
+
+    function closeTicketModal() {
+      dismissKeyboard();
+      document.getElementById("ticketModal").classList.remove("open");
+    }
+
+    function closeTicketModalOnBackdrop(e) {
+      if (e.target.id === "ticketModal") closeTicketModal();
+    }
+
+    function sendTicket() {
+      dismissKeyboard();
+      const subject = sanitizeText(document.getElementById("ticketSubject").value, 80);
+      const message = sanitizeText(document.getElementById("ticketMessage").value, 800);
+
+      if (!subject && !message) {
+        showToast("Напиши тему або опис тікета");
+        return;
+      }
+
+      sendToBot(
+        { action: "ticket", subject: subject || "Питання в підтримку", message },
+        "Тікет сформовано"
+      );
+      closeTicketModal();
+    }
+
+    function dismissKeyboard() {
+      const active = document.activeElement;
+      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
+        active.blur();
       }
     }
+
+    document.addEventListener("pointerdown", (e) => {
+      const target = e.target;
+      if (!target || !(target instanceof Element)) return;
+      if (target.closest("input, textarea, button, summary, a, .profile-pill, .task-item")) {
+        return;
+      }
+      dismissKeyboard();
+    }, { passive: true });
+
+    ["inpName", "inpGroup", "inpVariant", "inpCodes", "ticketSubject"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          el.blur();
+        }
+      });
+    });
+
+    const inpGroupEl = document.getElementById("inpGroup");
+    inpGroupEl.addEventListener("input", () => {
+      inpGroupEl.value = normalizeGroupInput(inpGroupEl.value);
+    });
 
     loadProfile();
     renderTasks();
