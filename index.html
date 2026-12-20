@@ -26,7 +26,7 @@
 
     body {
       margin: 0;
-      padding: 0 0 88px 0;
+      padding: 0 0 96px 0;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
@@ -67,6 +67,9 @@
       color: var(--text);
       white-space: nowrap;
       cursor: pointer;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .card {
@@ -75,6 +78,57 @@
       border-radius: 16px;
       padding: 14px;
       margin-bottom: 12px;
+    }
+
+    .profile-summary-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .profile-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    .profile-kv {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .profile-kv-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+
+    .profile-kv-val {
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:active {
+      opacity: 0.75;
     }
 
     .progress-top {
@@ -218,7 +272,7 @@
     }
 
     .textarea-field {
-      min-height: 84px;
+      min-height: 92px;
       resize: vertical;
     }
 
@@ -244,6 +298,12 @@
       border: 1px solid var(--border);
     }
 
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
     .purchased-card {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -260,7 +320,7 @@
 
     .btn-mini {
       flex: 1;
-      padding: 7px 10px;
+      padding: 8px 10px;
       font-size: 12px;
       border-radius: 9px;
       border: 1px solid var(--border);
@@ -312,34 +372,54 @@
       color: var(--text-secondary);
     }
 
+    /* Нижня навігація: більші кнопки + компактні SVG-іконки */
     .bottom-nav {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
       background: rgba(17, 17, 17, 0.96);
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-around;
-      padding: 8px 6px 14px 6px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 12px 16px 12px;
       z-index: 20;
     }
 
     .nav-btn {
-      background: none;
-      border: none;
+      background: transparent;
+      border: 1px solid transparent;
       color: var(--text-secondary);
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      padding: 6px 14px;
-      border-radius: 10px;
+      padding: 11px 10px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 46px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .nav-btn.active {
       color: var(--text);
       background: var(--surface-2);
+      border-color: var(--border);
     }
 
     .modal-backdrop {
@@ -395,6 +475,8 @@
       font-weight: 600;
       z-index: 100;
       display: none;
+      max-width: 90%;
+      text-align: center;
     }
 
     .toast.show {
@@ -416,7 +498,7 @@
         <div class="brand-sub">Комп'ютерна логіка · РГР 2026–2027</div>
       </div>
       <div class="profile-pill" id="headerProfilePill" onclick="switchTab('profile')">
-        Волошин Д.В. · КІ-202
+        Профіль
       </div>
     </div>
 
@@ -443,41 +525,72 @@
 
     <!-- TAB 2: Профіль -->
     <section id="tab-profile" class="hidden">
-      <div class="card">
+      <!-- Згорнутий вигляд (показується після збереження) -->
+      <div class="card hidden" id="profileSummaryCard">
+        <div class="profile-summary-head">
+          <div>
+            <div style="font-weight:700; font-size:15px;" id="sumName"></div>
+            <div style="font-size:12px; color:var(--text-secondary);" id="sumSub"></div>
+          </div>
+          <button class="icon-btn" title="Редагувати дані" aria-label="Редагувати дані" onclick="openProfileEdit()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="profile-summary-grid">
+          <div class="profile-kv">
+            <div class="profile-kv-label">Варіант</div>
+            <div class="profile-kv-val" id="sumVariant"></div>
+          </div>
+          <div class="profile-kv">
+            <div class="profile-kv-label">Група</div>
+            <div class="profile-kv-val" id="sumGroup"></div>
+          </div>
+          <div class="profile-kv" style="grid-column: 1 / -1;">
+            <div class="profile-kv-label">Коди літер</div>
+            <div class="profile-kv-val" id="sumCodes"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Форма редагування -->
+      <div class="card" id="profileFormCard">
         <div style="font-weight:700; margin-bottom:10px;">Дані студента</div>
         <div class="field-group">
           <div class="field-label"><span>ПІБ / Ініціали</span></div>
-          <input class="input-field" id="inpName" placeholder="Волошин Д.В." />
+          <input class="input-field" id="inpName" maxlength="80" placeholder="Волошин Д.В." />
         </div>
         <div class="field-group">
           <div class="field-label"><span>Група</span></div>
-          <input class="input-field" id="inpGroup" placeholder="КІ-202" />
+          <input class="input-field" id="inpGroup" maxlength="20" placeholder="КІ-202" />
         </div>
         <div class="field-group">
           <div class="field-label"><span>Варіант</span></div>
-          <input class="input-field" id="inpVariant" placeholder="B6" />
+          <input class="input-field" id="inpVariant" maxlength="10" placeholder="B6" />
         </div>
         <div class="field-group">
           <div class="field-label"><span>Коди літер</span></div>
-          <input class="input-field" id="inpCodes" placeholder="В=77, О=96, Л=76..." />
+          <input class="input-field" id="inpCodes" maxlength="120" placeholder="В=77, О=96, Л=76..." />
         </div>
-        <button class="btn-primary" onclick="saveProfile()">Зберегти та синхронізувати з ботом</button>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="saveProfile()">Зберегти дані</button>
+          <button class="btn-secondary hidden" id="cancelEditBtn" style="width:auto; padding:12px 16px;" onclick="cancelProfileEdit()">Скасувати</button>
+        </div>
       </div>
 
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-weight:700;">Куплені завдання</span>
-          <span style="font-size:12px; color:var(--accent);">Правки — 0 ⭐</span>
-        </div>
+        <div style="font-weight:700; margin-bottom:10px;">Куплені завдання</div>
         <div id="purchasedList"></div>
       </div>
 
       <details class="faq-box" open>
         <summary>FAQ та відмова від відповідальності</summary>
         <div class="faq-text">
-          <p><strong>Чи несе сервіс відповідальність за звіти?</strong> Ні. Згенеровані файли надаються як довідково-навчальні шаблони. Ми не несемо відповідальності за підсумкову оцінку, зауваження викладача чи результати захисту.</p>
-          <p><strong>Скільки коштують правки?</strong> Усі правки за зауваженнями викладача (Глухова) після здачі — <strong>безкоштовні (0 ⭐)</strong>.</p>
-          <p style="margin-bottom:0;"><strong>Куди приходить файл?</strong> Одразу в чат із <strong>@LabsReworkBot</strong> після підтвердження оплати або запиту на правку.</p>
+          <p><strong>Чи несе сервіс відповідальність за звіти?</strong> Ні. Матеріали надаються як довідково-навчальні шаблони. Ми не несемо відповідальності за підсумкову оцінку, зауваження викладача чи результати захисту.</p>
+          <p><strong>Чи можна внести правки?</strong> Так, якщо викладач залишив зауваження — надішли їх через картку завдання.</p>
+          <p style="margin-bottom:0;"><strong>Куди приходить файл?</strong> У чат із <strong>@LabsReworkBot</strong> після підтвердження замовлення.</p>
         </div>
       </details>
     </section>
@@ -490,8 +603,8 @@
         <div class="sub-price">210 ⭐</div>
         <ul class="sub-list">
           <li>4 послідовні етапи РГР за графіком</li>
-          <li>Безкоштовні правки за зауваженнями викладача (0 ⭐)</li>
-          <li>Автонагадування перед захистом</li>
+          <li>Врахування зауважень викладача</li>
+          <li>Нагадування перед захистом</li>
         </ul>
         <button class="btn-secondary" onclick="orderSubscription('4w', 210)">Оформити 4 тижні</button>
       </div>
@@ -502,8 +615,8 @@
         <div class="sub-price">590 ⭐</div>
         <ul class="sub-list">
           <li>Усі 12 блоків від 1.3–1.4 до 3.16</li>
-          <li>Безкоштовні правки під Глухова — без доплат</li>
-          <li>Пріоритетна генерація</li>
+          <li>Пріоритетна підготовка звітів</li>
+          <li>Оперативні правки за зауваженнями</li>
         </ul>
         <button class="btn-primary" onclick="orderSubscription('12w', 590)">Оформити 12 тижнів</button>
       </div>
@@ -516,9 +629,28 @@
 
   <!-- Нижня навігація -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="schedule" onclick="switchTab('schedule')">Графік</button>
-    <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">Профіль</button>
-    <button class="nav-btn" data-tab="subscription" onclick="switchTab('subscription')">Підписка</button>
+    <button class="nav-btn active" data-tab="schedule" onclick="switchTab('schedule')">
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      <span>Графік</span>
+    </button>
+    <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4"></circle>
+        <path d="M4 20c0-4 4-6 8-6s8 2 8 6"></path>
+      </svg>
+      <span>Профіль</span>
+    </button>
+    <button class="nav-btn" data-tab="subscription" onclick="switchTab('subscription')">
+      <svg viewBox="0 0 24 24">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+      </svg>
+      <span>Підписка</span>
+    </button>
   </nav>
 
   <!-- Модальне вікно замовлення / правок -->
@@ -534,19 +666,19 @@
 
       <div class="field-group">
         <div class="field-label">
-          <span>Правки викладача (Глухова)</span>
-          <span style="color:var(--accent); font-weight:600;">безкоштовно (0 ⭐)</span>
+          <span>Коментар / зауваження викладача</span>
         </div>
         <textarea
           class="textarea-field"
           id="revisionInput"
-          placeholder="Правки безкоштовні — впиши зауваження викладача (наприклад: «рис.» → «рисунок», виправити висновок)..."
+          maxlength="800"
+          placeholder="Опиши зауваження або побажання до оформлення..."
         ></textarea>
       </div>
 
       <button class="btn-primary" id="confirmOrderBtn" onclick="confirmOrder()">Оплатити</button>
       <div style="text-align:center; font-size:11px; color:var(--text-secondary); margin-top:8px;">
-        Правки після здачі — <strong>безкоштовні</strong>. Сервіс не несе відповідальності за оцінку.
+        Сервіс не несе відповідальності за оцінку.
       </div>
     </div>
   </div>
@@ -581,6 +713,23 @@
     let currentFilter = "all";
     let activeOrder = null;
 
+    // Безпечне екранування проти XSS при виводі користувацьких даних
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sanitizeText(str, maxLen) {
+      return String(str ?? "")
+        .replace(/[\u0000-\u001F\u007F]/g, "")
+        .trim()
+        .slice(0, maxLen);
+    }
+
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -588,36 +737,86 @@
       setTimeout(() => el.classList.remove("show"), 2200);
     }
 
+    function getSavedProfile() {
+      try {
+        const raw = localStorage.getItem("labsrework_profile");
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (p && p.full_name && p.group_name && p.variant) return p;
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    function renderProfileSummary(profile) {
+      document.getElementById("sumName").textContent = profile.full_name;
+      document.getElementById("sumSub").textContent = "Дані збережено для оформлення робіт";
+      document.getElementById("sumVariant").textContent = profile.variant;
+      document.getElementById("sumGroup").textContent = profile.group_name;
+      document.getElementById("sumCodes").textContent = profile.letter_codes || "—";
+      document.getElementById("headerProfilePill").textContent = `${profile.full_name} · ${profile.group_name}`;
+
+      document.getElementById("profileSummaryCard").classList.remove("hidden");
+      document.getElementById("profileFormCard").classList.add("hidden");
+    }
+
+    function openProfileEdit() {
+      const saved = getSavedProfile();
+      if (saved) {
+        document.getElementById("inpName").value = saved.full_name;
+        document.getElementById("inpGroup").value = saved.group_name;
+        document.getElementById("inpVariant").value = saved.variant;
+        document.getElementById("inpCodes").value = saved.letter_codes || "";
+        document.getElementById("cancelEditBtn").classList.remove("hidden");
+      }
+      document.getElementById("profileSummaryCard").classList.add("hidden");
+      document.getElementById("profileFormCard").classList.remove("hidden");
+    }
+
+    function cancelProfileEdit() {
+      const saved = getSavedProfile();
+      if (saved) renderProfileSummary(saved);
+    }
+
     function loadProfile() {
-      const saved = JSON.parse(localStorage.getItem("labsrework_profile") || "null") || {
-        full_name: "Волошин Д.В.",
-        group_name: "КІ-202",
-        variant: "B6",
-        letter_codes: "В=77, О=96, Л=76, Ш=54, И=59, Н=36"
-      };
-      document.getElementById("inpName").value = saved.full_name;
-      document.getElementById("inpGroup").value = saved.group_name;
-      document.getElementById("inpVariant").value = saved.variant;
-      document.getElementById("inpCodes").value = saved.letter_codes;
-      document.getElementById("headerProfilePill").textContent = `${saved.full_name} · ${saved.group_name}`;
-      return saved;
+      const saved = getSavedProfile();
+      if (saved) {
+        renderProfileSummary(saved);
+      } else {
+        document.getElementById("profileSummaryCard").classList.add("hidden");
+        document.getElementById("profileFormCard").classList.remove("hidden");
+        document.getElementById("cancelEditBtn").classList.add("hidden");
+        document.getElementById("headerProfilePill").textContent = "Заповнити профіль";
+      }
     }
 
     function saveProfile() {
+      const full_name = sanitizeText(document.getElementById("inpName").value, 80);
+      const group_name = sanitizeText(document.getElementById("inpGroup").value, 20).toUpperCase();
+      const variant = sanitizeText(document.getElementById("inpVariant").value, 10).toUpperCase();
+      const letter_codes = sanitizeText(document.getElementById("inpCodes").value, 120);
+
+      if (!full_name || !group_name || !variant) {
+        showToast("Заповни ПІБ, групу та варіант");
+        return;
+      }
+
       const profile = {
         action: "save_profile",
-        full_name: document.getElementById("inpName").value.trim(),
-        group_name: document.getElementById("inpGroup").value.trim().toUpperCase(),
-        variant: document.getElementById("inpVariant").value.trim().toUpperCase(),
-        letter_codes: document.getElementById("inpCodes").value.trim()
+        full_name,
+        group_name,
+        variant,
+        letter_codes
       };
+
       localStorage.setItem("labsrework_profile", JSON.stringify(profile));
-      document.getElementById("headerProfilePill").textContent = `${profile.full_name} · ${profile.group_name}`;
+      renderProfileSummary(profile);
 
       if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
         tg.sendData(JSON.stringify(profile));
       } else {
-        showToast("Профіль збережено локально");
+        showToast("Дані збережено");
       }
     }
 
@@ -655,18 +854,24 @@
             : '';
 
         return `
-          <div class="task-item ${isCurrent ? "current" : ""}" onclick="openOrderModal('${t.code}', ${isPaid})">
+          <div class="task-item ${isCurrent ? "current" : ""}" data-code="${escapeHtml(t.code)}" data-paid="${isPaid ? "1" : "0"}">
             <div>
-              <div class="task-title">${t.title}${badge}</div>
-              <div class="task-meta">Блок ${t.code} · ${t.count} задач(і) · Правки 0 ⭐</div>
+              <div class="task-title">${escapeHtml(t.title)}${badge}</div>
+              <div class="task-meta">Блок ${escapeHtml(t.code)} · ${t.count} задач(і)</div>
             </div>
             <div class="price-box">
-              <div class="price-stars">${isPaid ? "0 ⭐" : t.stars + " ⭐"}</div>
-              <div class="price-uah">${isPaid ? "правки" : t.uah + " грн"}</div>
+              <div class="price-stars">${isPaid ? "Правки" : t.stars + " ⭐"}</div>
+              <div class="price-uah">${isPaid ? "відкрити" : t.uah + " грн"}</div>
             </div>
           </div>
         `;
       }).join("");
+
+      list.querySelectorAll(".task-item").forEach(el => {
+        el.addEventListener("click", () => {
+          openOrderModal(el.dataset.code, el.dataset.paid === "1");
+        });
+      });
     }
 
     function renderPurchased() {
@@ -674,32 +879,39 @@
       container.innerHTML = PURCHASED.map(item => `
         <div class="purchased-card">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${item.title}</strong>
-            <span class="badge badge-paid">${item.date}</span>
+            <strong>${escapeHtml(item.title)}</strong>
+            <span class="badge badge-paid">${escapeHtml(item.date)}</span>
           </div>
           <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
-            Код: ${item.code} · Замовлення ${item.orderId}
+            Код: ${escapeHtml(item.code)} · Замовлення ${escapeHtml(item.orderId)}
           </div>
           <div class="purchased-actions">
-            <button class="btn-mini" onclick="openOrderModal('${item.code}', true)">Правки — 0 ⭐</button>
-            <button class="btn-mini" onclick="redownload('${item.code}')">Завантажити ще раз</button>
+            <button class="btn-mini js-rev" data-code="${escapeHtml(item.code)}">Надіслати правки</button>
+            <button class="btn-mini js-dl" data-code="${escapeHtml(item.code)}">Завантажити ще раз</button>
           </div>
         </div>
       `).join("");
+
+      container.querySelectorAll(".js-rev").forEach(btn => {
+        btn.addEventListener("click", () => openOrderModal(btn.dataset.code, true));
+      });
+      container.querySelectorAll(".js-dl").forEach(btn => {
+        btn.addEventListener("click", () => redownload(btn.dataset.code));
+      });
     }
 
-    function openOrderModal(code, isFreeRevision) {
+    function openOrderModal(code, isRevision) {
       const task = TASKS.find(t => t.code === code);
       if (!task) return;
-      activeOrder = { code, isFreeRevision, stars: isFreeRevision ? 0 : task.stars };
+      activeOrder = { code, isRevision, stars: isRevision ? 0 : task.stars };
 
-      document.getElementById("modalTitle").textContent = isFreeRevision
-        ? `Безкоштовні правки: ${task.title}`
+      document.getElementById("modalTitle").textContent = isRevision
+        ? `Правки: ${task.title}`
         : `Замовити: ${task.title}`;
       document.getElementById("modalSubtitle").textContent = `Блок ${task.code} · ${task.count} задач(і)`;
       document.getElementById("revisionInput").value = "";
-      document.getElementById("confirmOrderBtn").textContent = isFreeRevision
-        ? "Надіслати правки · 0 ⭐"
+      document.getElementById("confirmOrderBtn").textContent = isRevision
+        ? "Надіслати правки"
         : `Оплатити · ${task.stars} ⭐`;
 
       document.getElementById("orderModal").classList.add("open");
@@ -716,19 +928,24 @@
 
     function confirmOrder() {
       if (!activeOrder) return;
+      const revision_note = sanitizeText(document.getElementById("revisionInput").value, 800);
+
+      if (activeOrder.isRevision && !revision_note) {
+        showToast("Опиши, що потрібно виправити");
+        return;
+      }
+
       const payload = {
         action: "order",
         task_code: activeOrder.code,
-        revision_note: document.getElementById("revisionInput").value.trim(),
-        free_revision_request: activeOrder.isFreeRevision,
-        revisions_cost_stars: 0,
-        free_revisions: true
+        revision_note,
+        free_revision_request: activeOrder.isRevision
       };
 
       if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
         tg.sendData(JSON.stringify(payload));
       } else {
-        showToast(activeOrder.isFreeRevision ? "Правки (0 ⭐) надіслано" : "Запит на оплату сформовано");
+        showToast(activeOrder.isRevision ? "Правки надіслано" : "Запит на оплату сформовано");
       }
       closeModal();
     }
