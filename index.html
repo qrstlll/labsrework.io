@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LabsRework — Комп'ютерна логіка</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #111111;
+      --surface-2: #181818;
+      --border: #262626;
+      --text: #f5f5f5;
+      --text-secondary: #9ca3af;
+      --accent: #22c55e;
+      --accent-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 0 88px 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px 14px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .profile-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 16.6%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .filter-btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    .task-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .task-item.current {
+      border-color: var(--accent);
+    }
+
+    .task-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .task-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+      font-weight: 600;
+    }
+
+    .badge-paid {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .badge-current {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .price-box {
+      text-align: right;
+      min-width: 72px;
+    }
+
+    .price-stars {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .price-uah {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input-field,
+    .textarea-field {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 11px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .input-field:focus,
+    .textarea-field:focus {
+      border-color: var(--accent);
+    }
+
+    .textarea-field {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .purchased-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+
+    .purchased-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .btn-mini {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .faq-box {
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.06);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 12px;
+    }
+
+    .faq-box summary {
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--warn);
+    }
+
+    .faq-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .sub-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .sub-price {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 6px 0;
+    }
+
+    .sub-list {
+      margin: 8px 0 14px 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(17, 17, 17, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 6px 14px 6px;
+      z-index: 20;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 14px;
+      border-radius: 10px;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 26px 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .close-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--text);
+      color: var(--bg);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 100;
+      display: none;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast"></div>
+
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="brand-title">LabsRework</div>
+        <div class="brand-sub">Комп'ютерна логіка · РГР 2026–2027</div>
+      </div>
+      <div class="profile-pill" id="headerProfilePill" onclick="switchTab('profile')">
+        Волошин Д.В. · КІ-202
+      </div>
+    </div>
+
+    <!-- TAB 1: Графік -->
+    <section id="tab-schedule">
+      <div class="card">
+        <div class="progress-top">
+          <span>Прогрес здачі за графіком</span>
+          <strong id="progressLabel">2 / 12 етапів</strong>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="filters">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">Усі (12)</button>
+        <button class="filter-btn" data-filter="current" onclick="setFilter('current', this)">Поточний</button>
+        <button class="filter-btn" data-filter="paid" onclick="setFilter('paid', this)">Куплені</button>
+      </div>
+
+      <div id="tasksList"></div>
+    </section>
+
+    <!-- TAB 2: Профіль -->
+    <section id="tab-profile" class="hidden">
+      <div class="card">
+        <div style="font-weight:700; margin-bottom:10px;">Дані студента</div>
+        <div class="field-group">
+          <div class="field-label"><span>ПІБ / Ініціали</span></div>
+          <input class="input-field" id="inpName" placeholder="Волошин Д.В." />
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span>Група</span></div>
+          <input class="input-field" id="inpGroup" placeholder="КІ-202" />
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span>Варіант</span></div>
+          <input class="input-field" id="inpVariant" placeholder="B6" />
+        </div>
+        <div class="field-group">
+          <div class="field-label"><span>Коди літер</span></div>
+          <input class="input-field" id="inpCodes" placeholder="В=77, О=96, Л=76..." />
+        </div>
+        <button class="btn-primary" onclick="saveProfile()">Зберегти та синхронізувати з ботом</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <span style="font-weight:700;">Куплені завдання</span>
+          <span style="font-size:12px; color:var(--accent);">Правки — 0 ⭐</span>
+        </div>
+        <div id="purchasedList"></div>
+      </div>
+
+      <details class="faq-box" open>
+        <summary>FAQ та відмова від відповідальності</summary>
+        <div class="faq-text">
+          <p><strong>Чи несе сервіс відповідальність за звіти?</strong> Ні. Згенеровані файли надаються як довідково-навчальні шаблони. Ми не несемо відповідальності за підсумкову оцінку, зауваження викладача чи результати захисту.</p>
+          <p><strong>Скільки коштують правки?</strong> Усі правки за зауваженнями викладача (Глухова) після здачі — <strong>безкоштовні (0 ⭐)</strong>.</p>
+          <p style="margin-bottom:0;"><strong>Куди приходить файл?</strong> Одразу в чат із <strong>@LabsReworkBot</strong> після підтвердження оплати або запиту на правку.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- TAB 3: Підписка -->
+    <section id="tab-subscription" class="hidden">
+      <div class="sub-card">
+        <div style="font-size:12px; color:var(--accent); font-weight:700;">ЩОТИЖНЕВИЙ АБОНЕМЕНТ</div>
+        <div style="font-size:17px; font-weight:700; margin-top:4px;">Пакет на 4 тижні</div>
+        <div class="sub-price">210 ⭐</div>
+        <ul class="sub-list">
+          <li>4 послідовні етапи РГР за графіком</li>
+          <li>Безкоштовні правки за зауваженнями викладача (0 ⭐)</li>
+          <li>Автонагадування перед захистом</li>
+        </ul>
+        <button class="btn-secondary" onclick="orderSubscription('4w', 210)">Оформити 4 тижні</button>
+      </div>
+
+      <div class="sub-card" style="border-color: var(--accent);">
+        <div style="font-size:12px; color:var(--accent); font-weight:700;">ПОВНИЙ ЦИКЛ</div>
+        <div style="font-size:17px; font-weight:700; margin-top:4px;">Усі 12 тижнів РГР</div>
+        <div class="sub-price">590 ⭐</div>
+        <ul class="sub-list">
+          <li>Усі 12 блоків від 1.3–1.4 до 3.16</li>
+          <li>Безкоштовні правки під Глухова — без доплат</li>
+          <li>Пріоритетна генерація</li>
+        </ul>
+        <button class="btn-primary" onclick="orderSubscription('12w', 590)">Оформити 12 тижнів</button>
+      </div>
+
+      <div class="card" style="font-size:12px; color:var(--text-secondary);">
+        ⚠️ Сервіс не несе відповідальності за результати захисту чи оцінку. Матеріали мають довідково-навчальний характер.
+      </div>
+    </section>
+  </div>
+
+  <!-- Нижня навігація -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="schedule" onclick="switchTab('schedule')">Графік</button>
+    <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">Профіль</button>
+    <button class="nav-btn" data-tab="subscription" onclick="switchTab('subscription')">Підписка</button>
+  </nav>
+
+  <!-- Модальне вікно замовлення / правок -->
+  <div class="modal-backdrop" id="orderModal" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <div style="font-weight:700; font-size:16px;" id="modalTitle">Замовлення</div>
+          <div style="font-size:12px; color:var(--text-secondary);" id="modalSubtitle"></div>
+        </div>
+        <button class="close-btn" onclick="closeModal()">✕</button>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">
+          <span>Правки викладача (Глухова)</span>
+          <span style="color:var(--accent); font-weight:600;">безкоштовно (0 ⭐)</span>
+        </div>
+        <textarea
+          class="textarea-field"
+          id="revisionInput"
+          placeholder="Правки безкоштовні — впиши зауваження викладача (наприклад: «рис.» → «рисунок», виправити висновок)..."
+        ></textarea>
+      </div>
+
+      <button class="btn-primary" id="confirmOrderBtn" onclick="confirmOrder()">Оплатити</button>
+      <div style="text-align:center; font-size:11px; color:var(--text-secondary); margin-top:8px;">
+        Правки після здачі — <strong>безкоштовні</strong>. Сервіс не несе відповідальності за оцінку.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const TASKS = [
+      { code: "1.3-1.4", title: "Задачі 1.3, 1.4", count: 2, stars: 70, uah: 60, status: "paid" },
+      { code: "1.5-1.6", title: "Задачі 1.5, 1.6", count: 2, stars: 70, uah: 60, status: "paid" },
+      { code: "4.5-4.8", title: "Задачі 4.5–4.8", count: 4, stars: 115, uah: 100, status: "current" },
+      { code: "4.9", title: "Задача 4.9", count: 1, stars: 45, uah: 40, status: "upcoming" },
+      { code: "2.1", title: "Задача 2.1 (Класи ФАЛ)", count: 1, stars: 45, uah: 40, status: "upcoming" },
+      { code: "2.2", title: "Задача 2.2", count: 1, stars: 45, uah: 40, status: "upcoming" },
+      { code: "2.3-2.4", title: "Задачі 2.3–2.4", count: 2, stars: 70, uah: 60, status: "upcoming" },
+      { code: "3.1-3.4", title: "Задачі 3.1–3.4", count: 4, stars: 115, uah: 100, status: "upcoming" },
+      { code: "3.5-3.8", title: "Задачі 3.5–3.8", count: 4, stars: 115, uah: 100, status: "upcoming" },
+      { code: "3.9-3.11", title: "Задачі 3.9–3.11", count: 3, stars: 95, uah: 80, status: "upcoming" },
+      { code: "3.12-3.15", title: "Задачі 3.12–3.15", count: 4, stars: 115, uah: 100, status: "upcoming" },
+      { code: "3.16", title: "Задача 3.16", count: 1, stars: 45, uah: 40, status: "upcoming" }
+    ];
+
+    const PURCHASED = [
+      { code: "1.3-1.4", title: "Задачі 1.3, 1.4", orderId: "#101", date: "Оплачено" },
+      { code: "1.5-1.6", title: "Задачі 1.5, 1.6", orderId: "#102", date: "Оплачено" }
+    ];
+
+    let currentFilter = "all";
+    let activeOrder = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function loadProfile() {
+      const saved = JSON.parse(localStorage.getItem("labsrework_profile") || "null") || {
+        full_name: "Волошин Д.В.",
+        group_name: "КІ-202",
+        variant: "B6",
+        letter_codes: "В=77, О=96, Л=76, Ш=54, И=59, Н=36"
+      };
+      document.getElementById("inpName").value = saved.full_name;
+      document.getElementById("inpGroup").value = saved.group_name;
+      document.getElementById("inpVariant").value = saved.variant;
+      document.getElementById("inpCodes").value = saved.letter_codes;
+      document.getElementById("headerProfilePill").textContent = `${saved.full_name} · ${saved.group_name}`;
+      return saved;
+    }
+
+    function saveProfile() {
+      const profile = {
+        action: "save_profile",
+        full_name: document.getElementById("inpName").value.trim(),
+        group_name: document.getElementById("inpGroup").value.trim().toUpperCase(),
+        variant: document.getElementById("inpVariant").value.trim().toUpperCase(),
+        letter_codes: document.getElementById("inpCodes").value.trim()
+      };
+      localStorage.setItem("labsrework_profile", JSON.stringify(profile));
+      document.getElementById("headerProfilePill").textContent = `${profile.full_name} · ${profile.group_name}`;
+
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        tg.sendData(JSON.stringify(profile));
+      } else {
+        showToast("Профіль збережено локально");
+      }
+    }
+
+    function switchTab(tab) {
+      ["schedule", "profile", "subscription"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const list = document.getElementById("tasksList");
+      const items = TASKS.filter(t => {
+        if (currentFilter === "current") return t.status === "current";
+        if (currentFilter === "paid") return t.status === "paid";
+        return true;
+      });
+
+      list.innerHTML = items.map(t => {
+        const isPaid = t.status === "paid";
+        const isCurrent = t.status === "current";
+        const badge = isPaid
+          ? '<span class="badge badge-paid">Куплено</span>'
+          : isCurrent
+            ? '<span class="badge badge-current">Поточний</span>'
+            : '';
+
+        return `
+          <div class="task-item ${isCurrent ? "current" : ""}" onclick="openOrderModal('${t.code}', ${isPaid})">
+            <div>
+              <div class="task-title">${t.title}${badge}</div>
+              <div class="task-meta">Блок ${t.code} · ${t.count} задач(і) · Правки 0 ⭐</div>
+            </div>
+            <div class="price-box">
+              <div class="price-stars">${isPaid ? "0 ⭐" : t.stars + " ⭐"}</div>
+              <div class="price-uah">${isPaid ? "правки" : t.uah + " грн"}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderPurchased() {
+      const container = document.getElementById("purchasedList");
+      container.innerHTML = PURCHASED.map(item => `
+        <div class="purchased-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${item.title}</strong>
+            <span class="badge badge-paid">${item.date}</span>
+          </div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
+            Код: ${item.code} · Замовлення ${item.orderId}
+          </div>
+          <div class="purchased-actions">
+            <button class="btn-mini" onclick="openOrderModal('${item.code}', true)">Правки — 0 ⭐</button>
+            <button class="btn-mini" onclick="redownload('${item.code}')">Завантажити ще раз</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openOrderModal(code, isFreeRevision) {
+      const task = TASKS.find(t => t.code === code);
+      if (!task) return;
+      activeOrder = { code, isFreeRevision, stars: isFreeRevision ? 0 : task.stars };
+
+      document.getElementById("modalTitle").textContent = isFreeRevision
+        ? `Безкоштовні правки: ${task.title}`
+        : `Замовити: ${task.title}`;
+      document.getElementById("modalSubtitle").textContent = `Блок ${task.code} · ${task.count} задач(і)`;
+      document.getElementById("revisionInput").value = "";
+      document.getElementById("confirmOrderBtn").textContent = isFreeRevision
+        ? "Надіслати правки · 0 ⭐"
+        : `Оплатити · ${task.stars} ⭐`;
+
+      document.getElementById("orderModal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("orderModal").classList.remove("open");
+      activeOrder = null;
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === "orderModal") closeModal();
+    }
+
+    function confirmOrder() {
+      if (!activeOrder) return;
+      const payload = {
+        action: "order",
+        task_code: activeOrder.code,
+        revision_note: document.getElementById("revisionInput").value.trim(),
+        free_revision_request: activeOrder.isFreeRevision,
+        revisions_cost_stars: 0,
+        free_revisions: true
+      };
+
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        tg.sendData(JSON.stringify(payload));
+      } else {
+        showToast(activeOrder.isFreeRevision ? "Правки (0 ⭐) надіслано" : "Запит на оплату сформовано");
+      }
+      closeModal();
+    }
+
+    function redownload(code) {
+      const payload = { action: "redownload", task_code: code };
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        tg.sendData(JSON.stringify(payload));
+      } else {
+        showToast(`Запит на повторне завантаження ${code}`);
+      }
+    }
+
+    function orderSubscription(plan, stars) {
+      const payload = { action: "subscription", plan, stars };
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        tg.sendData(JSON.stringify(payload));
+      } else {
+        showToast(`Обрано підписку ${plan} (${stars} ⭐)`);
+      }
+    }
+
+    loadProfile();
+    renderTasks();
+    renderPurchased();
+  </script>
+</body>
+</html>
