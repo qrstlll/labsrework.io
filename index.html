@@ -727,20 +727,23 @@
     function getPaidFromUrlAndStorage() {
       const params = new URLSearchParams(window.location.search);
       const rawPaid = params.get("paid");
+      let fromStorage = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem("labsrework_paid") || "[]");
+        if (Array.isArray(saved)) fromStorage = saved;
+      } catch {}
+
       if (rawPaid === null) {
-        try {
-          const saved = JSON.parse(localStorage.getItem("labsrework_paid") || "[]");
-          return new Set(Array.isArray(saved) ? saved : []);
-        } catch {
-          return new Set();
-        }
+        return new Set(fromStorage);
       }
+
       const fromUrl = rawPaid
         .split(",")
         .map(s => s.trim())
         .filter(Boolean);
-      localStorage.setItem("labsrework_paid", JSON.stringify(fromUrl));
-      return new Set(fromUrl);
+      const merged = Array.from(new Set([...fromStorage, ...fromUrl]));
+      localStorage.setItem("labsrework_paid", JSON.stringify(merged));
+      return new Set(merged);
     }
 
     const PAID_CODES = getPaidFromUrlAndStorage();
@@ -940,7 +943,7 @@
       const items = TASKS.filter(t => {
         if (currentFilter === "current") return t.status === "current";
         if (currentFilter === "paid") return t.status === "paid";
-        return true;
+        return t.status !== "paid";
       });
 
       list.innerHTML = items.map(t => {
@@ -1149,4 +1152,4 @@
     renderPurchased();
   </script>
 </body>
-</html>
+</html
