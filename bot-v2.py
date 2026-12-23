@@ -1,11 +1,11 @@
 import asyncio
-import datetime
 import html
 import json
 import logging
 import os
-import time
-import urllib.parse
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import aiosqlite
 from aiogram import Bot, Dispatcher, F
@@ -29,31 +29,36 @@ from aiogram.types import (
 
 logging.basicConfig(level=logging.INFO)
 
+BASE_DIR = Path(__file__).resolve().parent
 BOT_TOKEN = os.getenv("BOT_TOKEN", "9082917041:AAGVVdGIopKY-WMlzgQhsTKd5hdY5wVQRwc")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "5481529649"))
-APP_VERSION = os.getenv("APP_VERSION", "12")
+APP_VERSION = os.getenv("APP_VERSION", "11")
 BASE_WEBAPP_URL = os.getenv("WEBAPP_URL", "https://labsrework-io.onrender.com").rstrip("/")
-DB_PATH = os.getenv("DB_PATH", "bot.db")
+WEBAPP_URL = (
+    f"{BASE_WEBAPP_URL}&v={APP_VERSION}" if "?" in BASE_WEBAPP_URL else f"{BASE_WEBAPP_URL}/?v={APP_VERSION}"
+)
+DB_PATH = os.getenv("DB_PATH", str(BASE_DIR / "bot.db"))
+KYIV_TZ = ZoneInfo("Europe/Kyiv")
 INVOICE_TIMEOUT_SECONDS = 300
 
-DEFAULT_TASKS = [
-    ("1.3-1.4", "Блок 1.3–1.4", 70),
-    ("1.5-1.6", "Блок 1.5–1.6", 70),
-    ("4.5-4.8", "Блок 4.5–4.8", 115),
-    ("4.9", "Блок 4.9", 45),
-    ("2.1", "Блок 2.1", 45),
-    ("2.2", "Блок 2.2", 45),
-    ("2.3-2.4", "Блок 2.3–2.4", 70),
-    ("3.1-3.4", "Блок 3.1–3.4", 115),
-    ("3.5-3.8", "Блок 3.5–3.8", 115),
-    ("3.9-3.11", "Блок 3.9–3.11", 95),
-    ("3.12-3.15", "Блок 3.12–3.15", 115),
-    ("3.16", "Блок 3.16", 45),
-]
+TASK_PRICES_STARS = {
+    "1.3-1.4": 70,
+    "1.5-1.6": 70,
+    "4.5-4.8": 115,
+    "4.9": 45,
+    "2.1": 45,
+    "2.2": 45,
+    "2.3-2.4": 70,
+    "3.1-3.4": 115,
+    "3.5-3.8": 115,
+    "3.9-3.11": 95,
+    "3.12-3.15": 115,
+    "3.16": 45,
+}
 
 SUBSCRIPTION_PRICES_STARS = {
-    "4w": (210, "Пакет на 4 тижні (4 етапи РГР)", 28),
-    "12w": (590, "Усі 12 тижнів РГР (повний цикл)", 84),
+    "4w": (210, "Пакет на 4 тижні (4 етапи РГР)"),
+    "12w": (590, "Усі 12 тижнів РГР (повний цикл)"),
 }
 
 DISCLAIMER_TEXT = (
@@ -65,9 +70,6 @@ DISCLAIMER_TEXT = (
 class AdminFSM(StatesGroup):
     waiting_file = State()
     waiting_reply = State()
-    adding_task = State()
-    editing_title = State()
-    editing_price = State()
 
 
 def esc(value) -> str:
@@ -76,6 +78,47 @@ def esc(value) -> str:
 
 def is_admin(user_id: int) -> bool:
     return int(user_id) == ADMIN_ID
+
+
+def kb_reply_webapp(paid_blocks: list[str] | None = None) -> ReplyKeyboardMarkup:
+    paid_param = ",".join(sorted(set(paid_blocks or [])))
+    sep = "&" if "?" in WEBAPP_URL else "?"
+    url = f"{WEBAPP_URL}{sep}paid={paid_param}"
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="🚀 Відкрити LabsRework", web_app=WebAppInfo(url=url))]],
+        resize_keyboard=True,
+    )
+
+
+def kb_admin_panel() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="🛠 Відкриті правки", callback_data="adm:list:revision"),
+                InlineKeyboardButton(text="🎫 Тікети", callback_data="adm:list:ticket"),
+            ],
+            [
+                InlineKeyboardButton(text="📦 Замовлення", callback_data="adm:list:order"),
+                InlineKeyboardButton(text="📊 Статистика", callback_data="adm:stats"),
+            ],
+        ]
+    )
+
+
+def kb_order_actions(order_id: int, user_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="⏳ В роботу", callback_data=f"adm:status:{order_id}:in_progress"),
+                InlineKeyboardButton(text="✅ Закрити", callback_data=f"adm:status:{order_id}:done"),
+                InlineKeyboardButton(text="❌ Скасувати", callback_data=f"adm:status:{order_id}:cancelled"),
+            ],
+            [
+                InlineKeyboardButton(text="📎 Надіслати файл", callback_data=f"adm:file:{order_id}:{user_id}"),
+                InlineKeyboardButton(text="💬 Відповісти", callback_data=f"adm:reply:{order_id}:{user_id}"),
+            ],
+        ]
+    )
 
 
 async def init_db():
@@ -108,74 +151,31 @@ async def init_db():
             )
             """
         )
-        await db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tasks (
-                code TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                price_stars INTEGER NOT NULL DEFAULT 70
-            )
-            """
-        )
-        await db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS subscriptions (
-                user_id INTEGER PRIMARY KEY,
-                plan TEXT NOT NULL DEFAULT '4w',
-                submission_day TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'inactive',
-                expires_at INTEGER NOT NULL DEFAULT 0,
-                reminded_for_exp INTEGER NOT NULL DEFAULT 0,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        for code, title, price in DEFAULT_TASKS:
-            await db.execute(
-                "INSERT OR IGNORE INTO tasks (code, title, price_stars) VALUES (?, ?, ?)",
-                (code, title, price),
-            )
+        async with db.execute("PRAGMA table_info(users)") as cur:
+            user_cols = {row[1] for row in await cur.fetchall()}
+        for col in ("username", "full_name", "group_name", "variant", "letter_codes"):
+            if col not in user_cols:
+                await db.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT DEFAULT ''")
+
+        async with db.execute("PRAGMA table_info(orders)") as cur:
+            order_cols = {row[1] for row in await cur.fetchall()}
+        if "revision_note" not in order_cols:
+            await db.execute("ALTER TABLE orders ADD COLUMN revision_note TEXT DEFAULT ''")
+        if "kind" not in order_cols:
+            await db.execute("ALTER TABLE orders ADD COLUMN kind TEXT DEFAULT 'order'")
+        if "invoice_msg_id" not in order_cols:
+            await db.execute("ALTER TABLE orders ADD COLUMN invoice_msg_id INTEGER DEFAULT 0")
         await db.commit()
 
 
-async def get_tasks_map() -> dict[str, tuple[str, int]]:
-    async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
-        async with db.execute("SELECT code, title, price_stars FROM tasks ORDER BY rowid") as cur:
-            return {r["code"]: (r["title"], int(r["price_stars"])) for r in await cur.fetchall()}
-
-
-async def upsert_task(code: str, title: str, price_stars: int):
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
-            """
-            INSERT INTO tasks (code, title, price_stars) VALUES (?, ?, ?)
-            ON CONFLICT(code) DO UPDATE SET
-                title = excluded.title,
-                price_stars = excluded.price_stars
-            """,
-            (code, title, price_stars),
-        )
-        await db.commit()
-
-
-async def get_paid_blocks(user_id: int) -> list[str]:
-    async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute(
-            """
-            SELECT DISTINCT task_block
-            FROM orders
-            WHERE user_id = ?
-              AND status IN ('paid', 'done', 'in_progress')
-              AND kind = 'order'
-              AND task_block != ''
-            """,
-            (user_id,),
-        ) as cur:
-            return [r[0] for r in await cur.fetchall() if r[0]]
-
-
-async def upsert_user(user_id: int, username="", full_name="", group_name="", variant="", letter_codes=""):
+async def upsert_user(
+    user_id: int,
+    username: str = "",
+    full_name: str = "",
+    group_name: str = "",
+    variant: str = "",
+    letter_codes: str = "",
+):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """
@@ -201,63 +201,40 @@ async def get_user(user_id: int) -> dict | None:
             return dict(row) if row else None
 
 
-async def get_subscription(user_id: int) -> dict | None:
+async def get_paid_blocks(user_id: int) -> list[str]:
     async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
-        async with db.execute("SELECT * FROM subscriptions WHERE user_id = ?", (user_id,)) as cur:
-            row = await cur.fetchone()
-            return dict(row) if row else None
+        async with db.execute(
+            """
+            SELECT DISTINCT task_block
+            FROM orders
+            WHERE user_id = ?
+              AND status IN ('paid', 'done', 'in_progress')
+              AND kind = 'order'
+              AND task_block != ''
+            """,
+            (user_id,),
+        ) as cur:
+            rows = await cur.fetchall()
+            return [row[0] for row in rows if row[0]]
 
 
-async def kb_reply_webapp(user_id: int) -> ReplyKeyboardMarkup:
-    paid_blocks = await get_paid_blocks(user_id)
-    tasks_map = await get_tasks_map()
-    user = await get_user(user_id) or {}
-    sub = await get_subscription(user_id) or {"status": "inactive"}
-
-    profile_payload = {
-        "full_name": user.get("full_name", ""),
-        "group_name": user.get("group_name", ""),
-        "variant": user.get("variant", ""),
-        "letter_codes": user.get("letter_codes", ""),
-    }
-    sub_payload = {
-        "plan": sub.get("plan", "4w"),
-        "status": sub.get("status", "inactive"),
-        "submission_day": sub.get("submission_day", ""),
-        "expires_at": int(sub.get("expires_at") or 0),
-    }
-    catalog = [{"code": c, "title": t, "price": p} for c, (t, p) in tasks_map.items()]
-
-    paid_param = ",".join(sorted(set(paid_blocks)))
-    enc_profile = urllib.parse.quote(json.dumps(profile_payload, ensure_ascii=False))
-    enc_sub = urllib.parse.quote(json.dumps(sub_payload, ensure_ascii=False))
-    enc_catalog = urllib.parse.quote(json.dumps(catalog, ensure_ascii=False))
-
-    sep = "&" if "?" in BASE_WEBAPP_URL else "?"
-    url = (
-        f"{BASE_WEBAPP_URL}{sep}v={APP_VERSION}"
-        f"&paid={paid_param}&profile={enc_profile}&sub={enc_sub}&catalog={enc_catalog}"
-    )
-    if len(url) > 4000:
-        url = (
-            f"{BASE_WEBAPP_URL}{sep}v={APP_VERSION}"
-            f"&paid={paid_param}&profile={enc_profile}&sub={enc_sub}"
-        )
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="🚀 Відкрити LabsRework", web_app=WebAppInfo(url=url))]],
-        resize_keyboard=True,
-    )
-
-
-async def create_order(user_id: int, task_block: str, stars_amount=0, revision_note="", kind="order", status="pending", invoice_msg_id=0) -> int:
+async def create_order(
+    user_id: int,
+    task_block: str,
+    stars_amount: int = 0,
+    revision_note: str = "",
+    kind: str = "order",
+    status: str = "pending",
+    invoice_msg_id: int = 0,
+) -> int:
+    created_at = datetime.now(KYIV_TZ).strftime("%Y-%m-%d %H:%M:%S")
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
             """
-            INSERT INTO orders (user_id, task_block, stars_amount, revision_note, kind, status, invoice_msg_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO orders (user_id, task_block, stars_amount, revision_note, kind, status, invoice_msg_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (user_id, task_block, stars_amount, revision_note, kind, status, invoice_msg_id),
+            (user_id, task_block, stars_amount, revision_note, kind, status, invoice_msg_id, created_at),
         )
         await db.commit()
         return cur.lastrowid
@@ -283,125 +260,84 @@ async def update_order_status(order_id: int, status: str):
         await db.commit()
 
 
-async def mark_sub_pending_day(user_id: int, plan: str):
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
-            """
-            INSERT INTO subscriptions (user_id, plan, submission_day, status, expires_at, reminded_for_exp)
-            VALUES (?, ?, '', 'pending_day', 0, 0)
-            ON CONFLICT(user_id) DO UPDATE SET
-                plan = excluded.plan,
-                status = CASE WHEN subscriptions.status = 'active' THEN 'active' ELSE 'pending_day' END,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            (user_id, plan),
-        )
-        await db.commit()
-
-
-async def activate_subscription_with_day(user_id: int, submission_day: str) -> tuple[bool, int, str]:
-    now_ts = int(time.time())
-    async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
-        async with db.execute("SELECT * FROM subscriptions WHERE user_id = ?", (user_id,)) as cur:
-            sub = await cur.fetchone()
-        if not sub:
-            return False, 0, "4w"
-        plan = sub["plan"] or "4w"
-        _, _, days = SUBSCRIPTION_PRICES_STARS.get(plan, (210, "", 28))
-        base_ts = max(now_ts, int(sub["expires_at"] or 0))
-        new_exp = base_ts + days * 86400
-        await db.execute(
-            """
-            UPDATE subscriptions
-            SET submission_day = ?, status = 'active', expires_at = ?, reminded_for_exp = 0, updated_at = CURRENT_TIMESTAMP
-            WHERE user_id = ?
-            """,
-            (submission_day, new_exp, user_id),
-        )
-        await db.commit()
-        return True, new_exp, plan
-
-
-async def get_orders_by_kind(kind: str, limit: int = 8) -> list[dict]:
+async def get_orders_by_kind(kind: str, limit: int = 10) -> list[dict]:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute(
             "SELECT * FROM orders WHERE kind = ? AND status NOT IN ('done', 'expired', 'cancelled') ORDER BY id DESC LIMIT ?",
             (kind, limit),
         ) as cur:
-            return [dict(r) for r in await cur.fetchall()]
+            rows = await cur.fetchall()
+            return [dict(r) for r in rows]
 
 
 async def get_stats() -> dict:
     async with aiosqlite.connect(DB_PATH) as db:
-        users = (await (await db.execute("SELECT COUNT(*) FROM users")).fetchone())[0]
-        orders = (await (await db.execute("SELECT COUNT(*) FROM orders")).fetchone())[0]
-        revs = (await (await db.execute("SELECT COUNT(*) FROM orders WHERE kind='revision' AND status IN ('open','in_progress')")).fetchone())[0]
-        tix = (await (await db.execute("SELECT COUNT(*) FROM orders WHERE kind='ticket' AND status IN ('open','in_progress')")).fetchone())[0]
-        stars = (await (await db.execute("SELECT COALESCE(SUM(stars_amount),0) FROM orders WHERE status='paid'")).fetchone())[0]
-    return {"users": users, "orders": orders, "revs": revs, "tix": tix, "stars": stars}
+        async with db.execute("SELECT COUNT(*) FROM users") as c1:
+            users_count = (await c1.fetchone())[0]
+        async with db.execute("SELECT COUNT(*) FROM orders") as c2:
+            orders_count = (await c2.fetchone())[0]
+        async with db.execute(
+            "SELECT COUNT(*) FROM orders WHERE kind = 'revision' AND status IN ('open', 'in_progress')"
+        ) as c3:
+            open_revisions = (await c3.fetchone())[0]
+        async with db.execute(
+            "SELECT COUNT(*) FROM orders WHERE kind = 'ticket' AND status IN ('open', 'in_progress')"
+        ) as c4:
+            open_tickets = (await c4.fetchone())[0]
+        async with db.execute(
+            "SELECT COALESCE(SUM(stars_amount), 0) FROM orders WHERE status = 'paid'"
+        ) as c5:
+            stars_sum = (await c5.fetchone())[0]
+    return {
+        "users": users_count,
+        "orders": orders_count,
+        "open_revisions": open_revisions,
+        "open_tickets": open_tickets,
+        "stars": stars_sum,
+    }
 
 
-def kb_admin_home() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="🛠 Правки", callback_data="adm:list:revision"),
-                InlineKeyboardButton(text="🎫 Тікети", callback_data="adm:list:ticket"),
-                InlineKeyboardButton(text="📦 Замовлення", callback_data="adm:list:order"),
-            ],
-            [InlineKeyboardButton(text="📚 Завдання (ціни/назви)", callback_data="adm:tasks:0")],
-            [InlineKeyboardButton(text="📊 Статистика", callback_data="adm:stats")],
-        ]
-    )
-
-
-def kb_order_actions(order_id: int, user_id: int, back_kind: str = "order") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="⏳ В роботу", callback_data=f"adm:st:{order_id}:in_progress:{back_kind}"),
-                InlineKeyboardButton(text="✅ Закрити", callback_data=f"adm:st:{order_id}:done:{back_kind}"),
-                InlineKeyboardButton(text="❌ Скасувати", callback_data=f"adm:st:{order_id}:cancelled:{back_kind}"),
-            ],
-            [
-                InlineKeyboardButton(text="📎 Файл", callback_data=f"adm:file:{order_id}:{user_id}"),
-                InlineKeyboardButton(text="💬 Відповідь", callback_data=f"adm:reply:{order_id}:{user_id}"),
-            ],
-            [InlineKeyboardButton(text="⬅️ Назад", callback_data=f"adm:list:{back_kind}")],
-        ]
-    )
-
-
-def kb_renew_subscription() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="🔄 4 тижні (210 ⭐)", callback_data="sub:buy:4w")],
-            [InlineKeyboardButton(text="🔄 12 тижнів (590 ⭐)", callback_data="sub:buy:12w")],
-        ]
-    )
-
-
-def format_admin_text(stats: dict) -> str:
-    return (
-        "🛡 <b>Адмін-панель LabsRework</b>\n\n"
-        f"• Студентів: <b>{stats['users']}</b>\n"
-        f"• Записів: <b>{stats['orders']}</b>\n"
-        f"• Правки: <b>{stats['revs']}</b> · Тікети: <b>{stats['tix']}</b>\n"
-        f"• Оплати: <b>{stats['stars']} ⭐</b>"
-    )
-
-
-def format_order_card(order: dict, user: dict | None) -> str:
+def format_admin_card(order: dict, user: dict | None) -> str:
     uname = f"@{esc(user['username'])}" if user and user.get("username") else "—"
-    full = esc(user["full_name"]) if user and user.get("full_name") else f"ID {order['user_id']}"
-    return (
-        f"<b>#{order['id']}</b> · <code>{esc(order['kind'])}</code> · <b>{esc(order['status'])}</b>\n"
-        f"• Блок: <code>{esc(order['task_block'])}</code>\n"
-        f"• Студент: {full} ({uname}, <code>{order['user_id']}</code>)\n"
-        f"• Сума: <b>{order['stars_amount']} ⭐</b>\n"
-        + (f"• Деталі: <blockquote>{esc(order['revision_note'])}</blockquote>" if order.get("revision_note") else "")
+    full_name = esc(user["full_name"]) if user and user.get("full_name") else f"ID {order['user_id']}"
+    group_name = esc(user["group_name"]) if user and user.get("group_name") else "—"
+    variant = esc(user["variant"]) if user and user.get("variant") else "—"
+    codes = esc(user["letter_codes"]) if user and user.get("letter_codes") else "—"
+
+    kind = order.get("kind")
+    if kind == "revision":
+        header = "🛠 <b>НОВА ПРАВКА</b>"
+    elif kind == "ticket":
+        header = "🎫 <b>НОВИЙ ТІКЕТ</b>"
+    else:
+        header = "📦 <b>ЗАМОВЛЕННЯ</b>"
+
+    created_at = esc(order.get("created_at") or "—")
+    text = (
+        f"{header} <code>#{order['id']}</code> · статус: <b>{esc(order['status'])}</b>\n"
+        f"• <b>Час:</b> <code>{created_at}</code>\n"
+        f"• <b>Блок:</b> <code>{esc(order['task_block'])}</code>\n"
+        f"• <b>Студент:</b> {full_name} ({group_name}, вар. {variant})\n"
+        f"• <b>TG:</b> {uname} (<code>{order['user_id']}</code>)\n"
+        f"• <b>Коди:</b> <code>{codes}</code>\n"
+    )
+    if order.get("stars_amount"):
+        text += f"• <b>Сума:</b> <b>{order['stars_amount']} ⭐</b>\n"
+    if order.get("revision_note"):
+        text += f"• <b>Деталі:</b>\n<blockquote>{esc(order['revision_note'])}</blockquote>\n"
+    return text
+
+
+async def notify_admin_order(bot: Bot, order_id: int):
+    order = await get_order(order_id)
+    if not order:
+        return
+    user = await get_user(order["user_id"])
+    await bot.send_message(
+        chat_id=ADMIN_ID,
+        text=format_admin_card(order, user),
+        reply_markup=kb_order_actions(order["id"], order["user_id"]),
     )
 
 
@@ -410,17 +346,21 @@ async def expire_invoice_after_timeout(bot: Bot, order_id: int, user_id: int, in
     order = await get_order(order_id)
     if not order or order.get("status") != "pending":
         return
+
     await update_order_status(order_id, "expired")
+
     if invoice_msg_id:
         try:
             await bot.delete_message(chat_id=user_id, message_id=invoice_msg_id)
         except Exception:
             pass
+
     try:
+        paid_blocks = await get_paid_blocks(user_id)
         await bot.send_message(
-            user_id,
-            f"⌛ Час оплати замовлення <code>#{order_id}</code> (5 хв) вичерпано.",
-            reply_markup=await kb_reply_webapp(user_id),
+            chat_id=user_id,
+            text=f"⌛ Час оплати замовлення <code>#{order_id}</code> (5 хв) вичерпано. Рахунок скасовано.",
+            reply_markup=kb_reply_webapp(paid_blocks),
         )
     except Exception:
         pass
@@ -432,13 +372,17 @@ dp = Dispatcher(storage=MemoryStorage())
 @dp.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
-    await upsert_user(message.from_user.id, message.from_user.username or "")
+    await upsert_user(user_id=message.from_user.id, username=message.from_user.username or "")
     user = await get_user(message.from_user.id)
+    paid_blocks = await get_paid_blocks(message.from_user.id)
     greeting = f"👋 З поверненням, <b>{esc(user['full_name'])}</b>!" if user and user.get("full_name") else "👋 <b>LabsRework</b>"
-    await message.answer(
-        f"{greeting}\n\nЗараз канікули, поточний звіт приховано. Відкривай міні-апп кнопкою нижче.\n\n{DISCLAIMER_TEXT}",
-        reply_markup=await kb_reply_webapp(message.from_user.id),
+    text = (
+        f"{greeting}\n\n"
+        "Відкривай додаток кнопкою нижче — там графік РГР, профіль, куплені завдання, правки та тікети.\n\n"
+        f"{DISCLAIMER_TEXT}"
     )
+    logging.info("USER %s paid_blocks=%s", message.from_user.id, paid_blocks)
+    await message.answer(text, reply_markup=kb_reply_webapp(paid_blocks))
 
 
 @dp.message(Command("admin"))
@@ -447,237 +391,152 @@ async def cmd_admin(message: Message, state: FSMContext):
         return
     await state.clear()
     stats = await get_stats()
-    await message.answer(format_admin_text(stats), reply_markup=kb_admin_home())
-
-
-@dp.callback_query(F.data == "adm:home")
-async def cb_adm_home(callback: CallbackQuery, state: FSMContext):
-    if not is_admin(callback.from_user.id):
-        return
-    await state.clear()
-    stats = await get_stats()
-    await callback.message.edit_text(format_admin_text(stats), reply_markup=kb_admin_home())
-    await callback.answer()
+    text = (
+        "🛡 <b>Адмін-панель LabsRework</b>\n\n"
+        f"• Студентів: <b>{stats['users']}</b>\n"
+        f"• Записів у базі: <b>{stats['orders']}</b>\n"
+        f"• Відкритих правок: <b>{stats['open_revisions']}</b>\n"
+        f"• Відкритих тікетів: <b>{stats['open_tickets']}</b>\n"
+        f"• Сума оплат: <b>{stats['stars']} ⭐</b>"
+    )
+    await message.answer(text, reply_markup=kb_admin_panel())
 
 
 @dp.callback_query(F.data == "adm:stats")
-async def cb_adm_stats(callback: CallbackQuery):
+async def cb_admin_stats(callback: CallbackQuery):
     if not is_admin(callback.from_user.id):
+        await callback.answer()
         return
     stats = await get_stats()
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Назад", callback_data="adm:home")]])
-    await callback.message.edit_text(format_admin_text(stats), reply_markup=kb)
+    text = (
+        "📊 <b>Статистика LabsRework</b>\n\n"
+        f"• Студентів: <b>{stats['users']}</b>\n"
+        f"• Записів у базі: <b>{stats['orders']}</b>\n"
+        f"• Відкритих правок: <b>{stats['open_revisions']}</b>\n"
+        f"• Відкритих тікетів: <b>{stats['open_tickets']}</b>\n"
+        f"• Сума оплат: <b>{stats['stars']} ⭐</b>"
+    )
+    await callback.message.edit_text(text, reply_markup=kb_admin_panel())
     await callback.answer()
 
 
 @dp.callback_query(F.data.startswith("adm:list:"))
-async def cb_adm_list(callback: CallbackQuery):
+async def cb_admin_list(callback: CallbackQuery, bot: Bot):
     if not is_admin(callback.from_user.id):
+        await callback.answer()
         return
     kind = callback.data.split(":")[2]
-    orders = await get_orders_by_kind(kind, limit=6)
-    rows = [
-        [InlineKeyboardButton(text=f"#{o['id']} · {o['task_block']} ({o['status']})", callback_data=f"adm:view:{o['id']}:{kind}")]
-        for o in orders
-    ]
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="adm:home")])
-    text = f"Список <code>{esc(kind)}</code>:" if orders else f"Активних записів <code>{esc(kind)}</code> немає."
-    await callback.message.edit_text(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    orders = await get_orders_by_kind(kind, limit=5)
+    if not orders:
+        await callback.answer("Активних записів немає", show_alert=True)
+        return
     await callback.answer()
+    for order in orders:
+        user = await get_user(order["user_id"])
+        await bot.send_message(
+            chat_id=ADMIN_ID,
+            text=format_admin_card(order, user),
+            reply_markup=kb_order_actions(order["id"], order["user_id"]),
+        )
 
 
-@dp.callback_query(F.data.startswith("adm:view:"))
-async def cb_adm_view(callback: CallbackQuery):
+@dp.callback_query(F.data.startswith("adm:status:"))
+async def cb_admin_status(callback: CallbackQuery, bot: Bot):
     if not is_admin(callback.from_user.id):
+        await callback.answer()
         return
-    _, _, oid_s, back_kind = callback.data.split(":")
-    order = await get_order(int(oid_s))
-    if not order:
-        await callback.answer("Не знайдено", show_alert=True)
-        return
-    user = await get_user(order["user_id"])
-    await callback.message.edit_text(
-        format_order_card(order, user),
-        reply_markup=kb_order_actions(order["id"], order["user_id"], back_kind),
-    )
-    await callback.answer()
-
-
-@dp.callback_query(F.data.startswith("adm:st:"))
-async def cb_adm_status(callback: CallbackQuery, bot: Bot):
-    if not is_admin(callback.from_user.id):
-        return
-    _, _, oid_s, new_status, back_kind = callback.data.split(":")
-    oid = int(oid_s)
-    prev = await get_order(oid)
-    await update_order_status(oid, new_status)
-    if new_status == "cancelled" and prev and prev.get("invoice_msg_id"):
-        try:
-            await bot.delete_message(prev["user_id"], prev["invoice_msg_id"])
-        except Exception:
-            pass
-    order = await get_order(oid)
+    _, _, order_id_s, new_status = callback.data.split(":")
+    order_id = int(order_id_s)
+    prev_order = await get_order(order_id)
+    await update_order_status(order_id, new_status)
+    order = await get_order(order_id)
     user = await get_user(order["user_id"]) if order else None
-    await callback.message.edit_text(
-        format_order_card(order, user),
-        reply_markup=kb_order_actions(oid, order["user_id"], back_kind),
-    )
+
+    if new_status == "cancelled" and prev_order:
+        inv_msg_id = prev_order.get("invoice_msg_id") or 0
+        target_uid = prev_order.get("user_id")
+        if inv_msg_id and target_uid:
+            try:
+                await bot.delete_message(chat_id=target_uid, message_id=inv_msg_id)
+            except Exception:
+                pass
+        if target_uid:
+            try:
+                paid_blocks = await get_paid_blocks(target_uid)
+                await bot.send_message(
+                    chat_id=target_uid,
+                    text=f"❌ Замовлення <code>#{order_id}</code> скасовано адміністратором.",
+                    reply_markup=kb_reply_webapp(paid_blocks),
+                )
+            except Exception:
+                pass
+
+    if order:
+        await callback.message.edit_text(
+            format_admin_card(order, user),
+            reply_markup=kb_order_actions(order["id"], order["user_id"]),
+        )
     await callback.answer(f"Статус: {new_status}")
 
 
-@dp.callback_query(F.data.startswith("adm:tasks:"))
-async def cb_adm_tasks(callback: CallbackQuery):
-    if not is_admin(callback.from_user.id):
-        return
-    tasks_map = await get_tasks_map()
-    rows = [
-        [InlineKeyboardButton(text=f"{code} · {title} ({price}⭐)", callback_data=f"adm:tedit:{code}")]
-        for code, (title, price) in tasks_map.items()
-    ]
-    rows.append([InlineKeyboardButton(text="➕ Додати завдання", callback_data="adm:tadd")])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="adm:home")])
-    await callback.message.edit_text("<b>Каталог завдань</b> (натисни для редагування):", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
-    await callback.answer()
-
-
-@dp.callback_query(F.data == "adm:tadd")
-async def cb_adm_tadd(callback: CallbackQuery, state: FSMContext):
-    if not is_admin(callback.from_user.id):
-        return
-    await state.set_state(AdminFSM.adding_task)
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Назад", callback_data="adm:tasks:0")]])
-    await callback.message.edit_text(
-        "Введи одним рядком: <code>код | назва | ціна_зірок</code>\nНаприклад: <code>4.10 | Блок 4.10 | 85</code>",
-        reply_markup=kb,
-    )
-    await callback.answer()
-
-
-@dp.message(AdminFSM.adding_task, F.text)
-async def msg_adm_tadd(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        return
-    parts = [p.strip() for p in message.text.split("|")]
-    if len(parts) != 3 or not parts[2].isdigit():
-        await message.answer("Формат: <code>код | назва | ціна_зірок</code>")
-        return
-    await upsert_task(parts[0], parts[1], int(parts[2]))
-    await state.clear()
-    await message.answer(f"✅ Додано <code>{esc(parts[0])}</code> ({parts[2]} ⭐).", reply_markup=kb_admin_home())
-
-
-@dp.callback_query(F.data.startswith("adm:tedit:"))
-async def cb_adm_tedit(callback: CallbackQuery):
-    if not is_admin(callback.from_user.id):
-        return
-    code = callback.data.split(":", 2)[2]
-    tasks_map = await get_tasks_map()
-    title, price = tasks_map.get(code, (code, 70))
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="✏️ Змінити назву", callback_data=f"adm:tname:{code}")],
-            [InlineKeyboardButton(text="⭐ Змінити ціну", callback_data=f"adm:tprice:{code}")],
-            [InlineKeyboardButton(text="⬅️ Назад", callback_data="adm:tasks:0")],
-        ]
-    )
-    await callback.message.edit_text(f"Завдання <code>{esc(code)}</code>\nНазва: <b>{esc(title)}</b>\nЦіна: <b>{price} ⭐</b>", reply_markup=kb)
-    await callback.answer()
-
-
-@dp.callback_query(F.data.startswith("adm:tname:"))
-async def cb_adm_tname(callback: CallbackQuery, state: FSMContext):
-    if not is_admin(callback.from_user.id):
-        return
-    code = callback.data.split(":", 2)[2]
-    await state.set_state(AdminFSM.editing_title)
-    await state.update_data(task_code=code)
-    await callback.message.edit_text(f"Введи нову назву для <code>{esc(code)}</code>:")
-    await callback.answer()
-
-
-@dp.message(AdminFSM.editing_title, F.text)
-async def msg_adm_tname(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        return
-    data = await state.get_data()
-    code = data["task_code"]
-    tasks_map = await get_tasks_map()
-    _, price = tasks_map.get(code, (code, 70))
-    await upsert_task(code, message.text.strip()[:80], price)
-    await state.clear()
-    await message.answer(f"✅ Назву <code>{esc(code)}</code> оновлено.", reply_markup=kb_admin_home())
-
-
-@dp.callback_query(F.data.startswith("adm:tprice:"))
-async def cb_adm_tprice(callback: CallbackQuery, state: FSMContext):
-    if not is_admin(callback.from_user.id):
-        return
-    code = callback.data.split(":", 2)[2]
-    await state.set_state(AdminFSM.editing_price)
-    await state.update_data(task_code=code)
-    await callback.message.edit_text(f"Введи нову ціну в ⭐ для <code>{esc(code)}</code>:")
-    await callback.answer()
-
-
-@dp.message(AdminFSM.editing_price, F.text)
-async def msg_adm_tprice(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        return
-    if not message.text.strip().isdigit():
-        await message.answer("Введи ціле число зірок.")
-        return
-    data = await state.get_data()
-    code = data["task_code"]
-    tasks_map = await get_tasks_map()
-    title, _ = tasks_map.get(code, (code, 70))
-    await upsert_task(code, title, int(message.text.strip()))
-    await state.clear()
-    await message.answer(f"✅ Ціну <code>{esc(code)}</code> оновлено.", reply_markup=kb_admin_home())
-
-
 @dp.callback_query(F.data.startswith("adm:file:"))
-async def cb_adm_file(callback: CallbackQuery, state: FSMContext):
+async def cb_admin_file(callback: CallbackQuery, state: FSMContext):
     if not is_admin(callback.from_user.id):
+        await callback.answer()
         return
-    _, _, oid_s, uid_s = callback.data.split(":")
+    _, _, order_id_s, user_id_s = callback.data.split(":")
     await state.set_state(AdminFSM.waiting_file)
-    await state.update_data(target_order_id=int(oid_s), target_user_id=int(uid_s))
-    await callback.message.edit_text(f"📎 Надішли документ для заявки <code>#{oid_s}</code>.")
+    await state.update_data(target_order_id=int(order_id_s), target_user_id=int(user_id_s))
+    await callback.message.answer(f"📎 Надішли документ для заявки <code>#{order_id_s}</code>.")
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("adm:reply:"))
+async def cb_admin_reply(callback: CallbackQuery, state: FSMContext):
+    if not is_admin(callback.from_user.id):
+        await callback.answer()
+        return
+    _, _, order_id_s, user_id_s = callback.data.split(":")
+    await state.set_state(AdminFSM.waiting_reply)
+    await state.update_data(target_order_id=int(order_id_s), target_user_id=int(user_id_s))
+    await callback.message.answer(f"💬 Напиши текст відповіді для заявки <code>#{order_id_s}</code>.")
     await callback.answer()
 
 
 @dp.message(AdminFSM.waiting_file, F.document)
-async def msg_adm_file(message: Message, state: FSMContext, bot: Bot):
+async def admin_receive_file(message: Message, state: FSMContext, bot: Bot):
     if not is_admin(message.from_user.id):
         return
     data = await state.get_data()
-    oid, uid = data["target_order_id"], data["target_user_id"]
-    await bot.send_document(uid, message.document.file_id, caption=f"📎 Файл по заявці <code>#{oid}</code>.\n\n{DISCLAIMER_TEXT}")
-    await update_order_status(oid, "done")
+    order_id = data["target_order_id"]
+    target_user_id = data["target_user_id"]
+    order = await get_order(order_id)
+    block = order["task_block"] if order else ""
+
+    await bot.send_document(
+        chat_id=target_user_id,
+        document=message.document.file_id,
+        caption=f"📎 Оновлений файл по <code>{esc(block)}</code> (заявка <code>#{order_id}</code>).\n\n{DISCLAIMER_TEXT}",
+    )
+    await update_order_status(order_id, "done")
     await state.clear()
-    await message.answer(f"✅ Заявку <code>#{oid}</code> закрито.", reply_markup=kb_admin_home())
-
-
-@dp.callback_query(F.data.startswith("adm:reply:"))
-async def cb_adm_reply(callback: CallbackQuery, state: FSMContext):
-    if not is_admin(callback.from_user.id):
-        return
-    _, _, oid_s, uid_s = callback.data.split(":")
-    await state.set_state(AdminFSM.waiting_reply)
-    await state.update_data(target_order_id=int(oid_s), target_user_id=int(uid_s))
-    await callback.message.edit_text(f"💬 Напиши відповідь для заявки <code>#{oid_s}</code>.")
-    await callback.answer()
+    await message.answer(f"✅ Файл надіслано студенту, заявку <code>#{order_id}</code> закрито.")
 
 
 @dp.message(AdminFSM.waiting_reply, F.text)
-async def msg_adm_reply(message: Message, state: FSMContext, bot: Bot):
+async def admin_receive_reply(message: Message, state: FSMContext, bot: Bot):
     if not is_admin(message.from_user.id):
         return
     data = await state.get_data()
-    oid, uid = data["target_order_id"], data["target_user_id"]
-    await bot.send_message(uid, f"💬 Відповідь по заявці <code>#{oid}</code>:\n\n{esc(message.text)}")
+    order_id = data["target_order_id"]
+    target_user_id = data["target_user_id"]
+
+    await bot.send_message(
+        chat_id=target_user_id,
+        text=f"💬 Відповідь по заявці <code>#{order_id}</code>:\n\n{esc(message.text)}",
+    )
     await state.clear()
-    await message.answer("✅ Відповідь надіслано.", reply_markup=kb_admin_home())
+    await message.answer(f"✅ Відповідь надіслано по заявці <code>#{order_id}</code>.")
 
 
 @dp.message(F.web_app_data)
@@ -689,10 +548,16 @@ async def handle_webapp_data(message: Message, bot: Bot):
 
     user_id = message.from_user.id
     username = message.from_user.username or ""
-    await upsert_user(user_id, username)
-    payload = json.loads(message.web_app_data.data)
+    await upsert_user(user_id=user_id, username=username)
+
+    try:
+        payload = json.loads(message.web_app_data.data)
+    except Exception:
+        await message.answer("⚠️ Некоректні дані з мінізастосунку.")
+        return
+
     action = payload.get("action")
-    tasks_map = await get_tasks_map()
+    paid_blocks = await get_paid_blocks(user_id)
 
     if action == "save_profile":
         await upsert_user(
@@ -703,90 +568,132 @@ async def handle_webapp_data(message: Message, bot: Bot):
             variant=str(payload.get("variant", "")).strip()[:10],
             letter_codes=str(payload.get("letter_codes", "")).strip()[:40],
         )
-        await message.answer("✅ Профіль збережено та синхронізовано.", reply_markup=await kb_reply_webapp(user_id))
+        await message.answer("✅ Дані профілю збережено.", reply_markup=kb_reply_webapp(paid_blocks))
 
     elif action == "order":
-        code = str(payload.get("task_code", "")).strip()[:32]
-        title, stars = tasks_map.get(code, (f"Блок {code}", 70))
-        oid = await create_order(user_id, code, stars_amount=stars, kind="order", status="pending")
-        inv = await bot.send_invoice(
-            user_id,
-            title=title,
-            description=f"Заявка #{oid}. Рахунок дійсний 5 хв.",
-            payload=f"order:{oid}",
-            currency="XTR",
-            prices=[LabeledPrice(label=title, amount=stars)],
-        )
-        await set_order_invoice_msg(oid, inv.message_id)
-        asyncio.create_task(expire_invoice_after_timeout(bot, oid, user_id, inv.message_id))
+        task_code = str(payload.get("task_code", "")).strip()[:32]
+        revision_note = str(payload.get("revision_note", "")).strip()[:800]
+        is_revision = bool(payload.get("free_revision_request"))
+
+        if is_revision:
+            order_id = await create_order(
+                user_id=user_id,
+                task_block=task_code,
+                stars_amount=0,
+                revision_note=revision_note,
+                kind="revision",
+                status="open",
+            )
+            await message.answer(
+                f"🛠 Правки по <code>{esc(task_code)}</code> надіслано (заявка <code>#{order_id}</code>).",
+                reply_markup=kb_reply_webapp(paid_blocks),
+            )
+            await notify_admin_order(bot, order_id)
+        else:
+            stars = TASK_PRICES_STARS.get(task_code, 70)
+            order_id = await create_order(
+                user_id=user_id,
+                task_block=task_code,
+                stars_amount=stars,
+                revision_note="",
+                kind="order",
+                status="pending",
+            )
+            try:
+                inv_msg = await bot.send_invoice(
+                    chat_id=user_id,
+                    title=f"РГР · Блок {task_code}",
+                    description=f"Оформлення блоку {task_code} (заявка #{order_id}). Рахунок дійсний 5 хв.",
+                    payload=f"order:{order_id}",
+                    currency="XTR",
+                    prices=[LabeledPrice(label=f"Блок {task_code}", amount=stars)],
+                )
+                await set_order_invoice_msg(order_id, inv_msg.message_id)
+                asyncio.create_task(expire_invoice_after_timeout(bot, order_id, user_id, inv_msg.message_id))
+            except Exception as e:
+                logging.exception("send_invoice failed for order #%s: %s", order_id, e)
+                await message.answer(
+                    f"⚠️ Не вдалося виставити рахунок у Stars для заявки <code>#{order_id}</code>.",
+                    reply_markup=kb_reply_webapp(paid_blocks),
+                )
 
     elif action == "subscription":
         plan = str(payload.get("plan", "4w")).strip()[:16]
-        stars, title, _ = SUBSCRIPTION_PRICES_STARS.get(plan, SUBSCRIPTION_PRICES_STARS["4w"])
-        oid = await create_order(user_id, f"sub:{plan}", stars_amount=stars, revision_note=title, kind="subscription", status="pending")
-        inv = await bot.send_invoice(
-            user_id,
-            title=title,
-            description=f"Підписка #{oid}. Після оплати вкажи день здачі звіту для активації.",
-            payload=f"sub:{oid}",
-            currency="XTR",
-            prices=[LabeledPrice(label=title, amount=stars)],
+        stars, title = SUBSCRIPTION_PRICES_STARS.get(plan, (210, "Пакет на 4 тижні"))
+        order_id = await create_order(
+            user_id=user_id,
+            task_block=f"sub:{plan}",
+            stars_amount=stars,
+            revision_note=title,
+            kind="subscription",
+            status="pending",
         )
-        await set_order_invoice_msg(oid, inv.message_id)
-        asyncio.create_task(expire_invoice_after_timeout(bot, oid, user_id, inv.message_id))
-
-    elif action == "set_sub_day":
-        sub_day = str(payload.get("submission_day", "")).strip()[:32]
-        ok, exp_ts, plan = await activate_subscription_with_day(user_id, sub_day)
-        if not ok:
-            await message.answer("⚠️ Спочатку оплати підписку, а потім обери день здачі.")
-            return
-        exp_str = datetime.datetime.fromtimestamp(exp_ts).strftime("%d.%m.%Y")
-        await message.answer(
-            f"✅ Підписку <code>{esc(plan)}</code> активовано!\n• День здачі: <b>{esc(sub_day)}</b>\n• Діє до: <b>{exp_str}</b>",
-            reply_markup=await kb_reply_webapp(user_id),
-        )
+        try:
+            inv_msg = await bot.send_invoice(
+                chat_id=user_id,
+                title=title,
+                description=f"Підписка {plan} (заявка #{order_id}). Рахунок дійсний 5 хв.",
+                payload=f"sub:{order_id}",
+                currency="XTR",
+                prices=[LabeledPrice(label=title, amount=stars)],
+            )
+            await set_order_invoice_msg(order_id, inv_msg.message_id)
+            asyncio.create_task(expire_invoice_after_timeout(bot, order_id, user_id, inv_msg.message_id))
+        except Exception as e:
+            logging.exception("send_invoice failed for subscription #%s: %s", order_id, e)
+            await message.answer(
+                f"⚠️ Не вдалося виставити рахунок у Stars для підписки <code>#{order_id}</code>.",
+                reply_markup=kb_reply_webapp(paid_blocks),
+            )
 
     elif action == "redownload":
-        code = str(payload.get("task_code", "")).strip()[:32]
-        oid = await create_order(user_id, code, revision_note="Повторне завантаження файлу", kind="revision", status="open")
-        await message.answer(f"📎 Запит <code>#{oid}</code> передано.", reply_markup=await kb_reply_webapp(user_id))
-        await bot.send_message(ADMIN_ID, format_order_card(await get_order(oid), await get_user(user_id)))
+        task_code = str(payload.get("task_code", "")).strip()[:32]
+        order_id = await create_order(
+            user_id=user_id,
+            task_block=task_code,
+            stars_amount=0,
+            revision_note="Запит на повторне завантаження файлу",
+            kind="revision",
+            status="open",
+        )
+        await message.answer(
+            f"📎 Запит на повторне завантаження <code>{esc(task_code)}</code> передано (<code>#{order_id}</code>).",
+            reply_markup=kb_reply_webapp(paid_blocks),
+        )
+        await notify_admin_order(bot, order_id)
 
     elif action == "ticket":
-        note = f"[{payload.get('subject', 'Тікет')}] {payload.get('message', '')}".strip()[:800]
-        oid = await create_order(user_id, "ticket", revision_note=note, kind="ticket", status="open")
-        await message.answer(f"🎫 Тікет <code>#{oid}</code> надіслано.", reply_markup=await kb_reply_webapp(user_id))
-        await bot.send_message(ADMIN_ID, format_order_card(await get_order(oid), await get_user(user_id)))
-
-
-@dp.callback_query(F.data.startswith("sub:buy:"))
-async def cb_sub_buy(callback: CallbackQuery, bot: Bot):
-    plan = callback.data.split(":")[2]
-    stars, title, _ = SUBSCRIPTION_PRICES_STARS.get(plan, SUBSCRIPTION_PRICES_STARS["4w"])
-    uid = callback.from_user.id
-    oid = await create_order(uid, f"sub:{plan}", stars_amount=stars, revision_note=title, kind="subscription", status="pending")
-    inv = await bot.send_invoice(
-        uid,
-        title=title,
-        description=f"Поновлення підписки #{oid}. Після оплати підтверди день здачі.",
-        payload=f"sub:{oid}",
-        currency="XTR",
-        prices=[LabeledPrice(label=title, amount=stars)],
-    )
-    await set_order_invoice_msg(oid, inv.message_id)
-    asyncio.create_task(expire_invoice_after_timeout(bot, oid, uid, inv.message_id))
-    await callback.answer("Рахунок надіслано")
+        subject = str(payload.get("subject", "Тікет")).strip()[:80]
+        body = str(payload.get("message", "")).strip()[:800]
+        note = f"[{subject}] {body}".strip()
+        order_id = await create_order(
+            user_id=user_id,
+            task_block="ticket",
+            stars_amount=0,
+            revision_note=note,
+            kind="ticket",
+            status="open",
+        )
+        await message.answer(
+            f"🎫 Тікет <code>#{order_id}</code> надіслано в адмінку.",
+            reply_markup=kb_reply_webapp(paid_blocks),
+        )
+        await notify_admin_order(bot, order_id)
 
 
 @dp.pre_checkout_query()
-async def process_pre_checkout(pre_checkout_query: PreCheckoutQuery):
-    parts = (pre_checkout_query.invoice_payload or "").split(":")
-    oid = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
-    if oid:
-        order = await get_order(oid)
+async def process_pre_checkout_query(pre_checkout_query: PreCheckoutQuery):
+    payload = pre_checkout_query.invoice_payload or ""
+    parts = payload.split(":")
+    order_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    logging.info("PRE_CHECKOUT user=%s payload=%s", pre_checkout_query.from_user.id, payload)
+    if order_id:
+        order = await get_order(order_id)
         if not order or order.get("status") != "pending":
-            await pre_checkout_query.answer(ok=False, error_message="Час оплати вичерпано.")
+            await pre_checkout_query.answer(
+                ok=False,
+                error_message="Час оплати (5 хв) вичерпано. Створіть нове замовлення в додатку.",
+            )
             return
     await pre_checkout_query.answer(ok=True)
 
@@ -794,82 +701,41 @@ async def process_pre_checkout(pre_checkout_query: PreCheckoutQuery):
 @dp.message(F.successful_payment)
 async def process_successful_payment(message: Message, bot: Bot):
     payment = message.successful_payment
-    parts = (payment.invoice_payload or "").split(":")
-    prefix = parts[0] if parts else ""
-    oid = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
-    uid = message.from_user.id
+    payload = payment.invoice_payload
+    parts = payload.split(":")
+    kind_prefix = parts[0] if parts else ""
+    order_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    stars = payment.total_amount
+    logging.info("PAID user=%s payload=%s stars=%s", message.from_user.id, payload, stars)
 
-    if oid:
-        await update_order_status(oid, "paid")
-        order = await get_order(oid)
-        if prefix == "sub":
-            plan = "12w" if (order and order.get("task_block") == "sub:12w") else "4w"
-            await mark_sub_pending_day(uid, plan)
-            await message.answer(
-                f"✅ Оплату підписки <code>#{oid}</code> отримано ({payment.total_amount} ⭐).\n"
-                "Відкрий вкладку <b>Підписка</b> в міні-аппі й укажи день здачі звіту — після цього підписка активується.",
-                reply_markup=await kb_reply_webapp(uid),
+    if order_id:
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE orders SET status = 'paid', stars_amount = ? WHERE id = ?",
+                (stars, order_id),
             )
-        else:
-            await message.answer(
-                f"✅ Замовлення <code>#{oid}</code> оплачено ({payment.total_amount} ⭐).",
-                reply_markup=await kb_reply_webapp(uid),
-            )
-        await bot.send_message(ADMIN_ID, format_order_card(await get_order(oid), await get_user(uid)))
+            await db.commit()
 
-
-async def subscription_reminder_worker(bot: Bot):
-    while True:
-        try:
-            now_ts = int(time.time())
-            warn_ts = now_ts + 3 * 86400
-            async with aiosqlite.connect(DB_PATH) as db:
-                db.row_factory = aiosqlite.Row
-                async with db.execute(
-                    """
-                    SELECT user_id, plan, submission_day, expires_at
-                    FROM subscriptions
-                    WHERE status = 'active' AND reminded_for_exp = 0 AND expires_at <= ?
-                    """,
-                    (warn_ts,),
-                ) as cur:
-                    rows = [dict(r) for r in await cur.fetchall()]
-            for sub in rows:
-                exp_str = datetime.datetime.fromtimestamp(sub["expires_at"]).strftime("%d.%m.%Y")
-                try:
-                    await bot.send_message(
-                        sub["user_id"],
-                        f"⏰ Нагадування про підписку <code>{esc(sub['plan'])}</code> (день здачі: <b>{esc(sub['submission_day'])}</b>).\n"
-                        f"Діє до <b>{exp_str}</b>. Понови її для наступного місяця:",
-                        reply_markup=kb_renew_subscription(),
-                    )
-                    async with aiosqlite.connect(DB_PATH) as db:
-                        await db.execute("UPDATE subscriptions SET reminded_for_exp = 1 WHERE user_id = ?", (sub["user_id"],))
-                        await db.commit()
-                except Exception as e:
-                    logging.warning("Reminder error for %s: %s", sub["user_id"], e)
-        except Exception as e:
-            logging.exception("subscription_reminder_worker error: %s", e)
-        await asyncio.sleep(6 * 3600)
+        paid_blocks = await get_paid_blocks(message.from_user.id)
+        label = "Підписку" if kind_prefix == "sub" else "Замовлення"
+        await message.answer(
+            f"✅ {label} <code>#{order_id}</code> оплачено ({stars} ⭐). Передано в роботу.",
+            reply_markup=kb_reply_webapp(paid_blocks),
+        )
+        await notify_admin_order(bot, order_id)
 
 
 async def main():
     await init_db()
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    reminder_task = asyncio.create_task(subscription_reminder_worker(bot))
-    try:
-        while True:
-            try:
-                await dp.start_polling(bot)
-                break
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:
-                logging.exception("Polling retry in 5s: %s", e)
-                await asyncio.sleep(5)
-    finally:
-        reminder_task.cancel()
-        await bot.session.close()
+    while True:
+        try:
+            await dp.start_polling(bot, handle_signals=False)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logging.warning("Polling interrupted (%s), reconnecting in 3s...", exc)
+            await asyncio.sleep(3)
 
 
 if __name__ == "__main__":
