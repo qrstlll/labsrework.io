@@ -1,1164 +1,309 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LabsRework</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #000000;
-      --surface: #111111;
-      --surface-2: #181818;
-      --border: #262626;
-      --text: #f5f5f5;
-      --text-secondary: #9ca3af;
-      --accent: #22c55e;
-      --accent-soft: rgba(34, 197, 94, 0.14);
-      --warn: #f59e0b;
-      --warn-soft: rgba(245, 158, 11, 0.14);
+      --bg: #0f1115;
+      --card: #171a21;
+      --text: #eef2f7;
+      --muted: #9aa4b2;
+      --accent: #4f8cff;
+      --ok: #22c55e;
+      --border: #262b36;
     }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 0 0 96px 0;
+      font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      line-height: 1.45;
-      touch-action: manipulation;
+      padding: 14px 14px 84px;
     }
-
-    .container {
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 16px 14px;
-    }
-
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .brand-title {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-sub {
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .profile-pill {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      color: var(--text);
-      white-space: nowrap;
-      cursor: pointer;
-      max-width: 180px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .profile-summary-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-    }
-
-    .profile-summary-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 13px;
-    }
-
-    .profile-kv {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
-
-    .profile-kv-label {
-      font-size: 11px;
-      color: var(--text-secondary);
-      margin-bottom: 2px;
-    }
-
-    .profile-kv-val {
-      font-weight: 600;
-      word-break: break-word;
-    }
-
-    .icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .icon-btn:active {
-      opacity: 0.75;
-    }
-
-    .progress-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      margin-bottom: 8px;
-    }
-
-    .progress-bar {
-      height: 8px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-
-    .filters {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-
-    .filter-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      border-radius: 999px;
-      padding: 7px 14px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .filter-btn.active {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-    }
-
-    .task-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      cursor: pointer;
-    }
-
-    .task-item.current {
-      border-color: var(--accent);
-    }
-
-    .task-title {
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .task-meta {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      margin-left: 6px;
-      font-weight: 600;
-    }
-
-    .badge-paid {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-
-    .badge-current {
-      background: var(--warn-soft);
-      color: var(--warn);
-    }
-
-    .price-box {
-      text-align: right;
-      min-width: 72px;
-    }
-
-    .price-stars {
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .price-uah {
-      font-size: 11px;
-      color: var(--text-secondary);
-    }
-
-    .field-group {
-      margin-bottom: 12px;
-    }
-
-    .field-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-    }
-
-    .input-field,
-    .textarea-field {
-      width: 100%;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      color: var(--text);
-      padding: 11px 12px;
-      font-size: 14px;
-      font-family: inherit;
-      outline: none;
-    }
-
-    .input-field:focus,
-    .textarea-field:focus {
-      border-color: var(--accent);
-    }
-
-    .textarea-field {
-      min-height: 92px;
-      resize: vertical;
-    }
-
-    .btn-primary,
-    .btn-secondary {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #000000;
-    }
-
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 4px;
-    }
-
-    .purchased-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 12px;
-      margin-bottom: 8px;
-    }
-
-    .purchased-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .btn-mini {
-      flex: 1;
-      padding: 8px 10px;
-      font-size: 12px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-      font-weight: 600;
-    }
-
-    .faq-box {
+    .banner {
+      background: rgba(245, 158, 11, 0.12);
       border: 1px solid rgba(245, 158, 11, 0.35);
-      background: rgba(245, 158, 11, 0.06);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-top: 12px;
-    }
-
-    .faq-box summary {
-      font-weight: 600;
+      color: #fde68a;
+      padding: 10px 12px;
+      border-radius: 12px;
       font-size: 13px;
-      cursor: pointer;
-      color: var(--warn);
-    }
-
-    .faq-text {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-top: 8px;
-    }
-
-    .sub-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
       margin-bottom: 12px;
     }
-
-    .sub-price {
-      font-size: 22px;
-      font-weight: 700;
-      margin: 6px 0;
-    }
-
-    .sub-list {
-      margin: 8px 0 14px 0;
-      padding-left: 18px;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
-    .bottom-nav {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(17, 17, 17, 0.96);
-      backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
+    .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      padding: 10px 12px 16px 12px;
-      z-index: 20;
+      margin-bottom: 14px;
     }
-
-    .nav-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 11px 10px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      min-height: 46px;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .nav-btn svg {
-      width: 17px;
-      height: 17px;
-      flex-shrink: 0;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.9;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .nav-btn.active {
-      color: var(--text);
-      background: var(--surface-2);
-      border-color: var(--border);
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-sheet {
-      width: 100%;
-      max-width: 520px;
-      max-height: 82dvh;
-      overflow-y: auto;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      border-radius: 20px 20px 0 0;
-      padding: 18px 16px 26px 16px;
-    }
-
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .close-btn {
-      background: var(--surface-2);
+    .tab {
+      background: var(--card);
       border: 1px solid var(--border);
       color: var(--text);
-      border-radius: 999px;
-      width: 32px;
-      height: 32px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-weight: 600;
       cursor: pointer;
     }
-
-    .toast {
-      position: fixed;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--text);
-      color: var(--bg);
-      padding: 8px 14px;
-      border-radius: 999px;
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .badge {
       font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 12px;
       font-weight: 600;
-      z-index: 100;
-      display: none;
-      max-width: 90%;
-      text-align: center;
+      cursor: pointer;
     }
-
-    .toast.show {
-      display: block;
+    .btn.secondary { background: #242936; color: var(--text); }
+    input, select, textarea {
+      width: 100%;
+      background: #10131a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+      font-family: inherit;
     }
-
-    .hidden {
-      display: none;
-    }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="toast" id="toast"></div>
+  <div class="banner">
+    🏖 <b>Канікули:</b> поточний звіт тимчасово приховано. Здачі з цієї дисципліни відбуваються щотижня.
+  </div>
 
-  <div class="container">
-    <div class="header">
-      <div>
-        <div class="brand-title">LabsRework</div>
-        <div class="brand-sub"></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="tasks">Завдання</button>
+    <button class="tab" data-tab="sub">Підписка</button>
+    <button class="tab" data-tab="profile">Профіль</button>
+  </div>
+
+  <section id="tab-tasks"></section>
+
+  <section id="tab-sub" class="hidden">
+    <div class="card">
+      <h3>Стан підписки</h3>
+      <div id="sub-status" class="muted">Неактивна</div>
+    </div>
+
+    <div class="card">
+      <h3>Оплата підписки</h3>
+      <p class="muted">Підписка активується після оплати Stars і вказання дня здачі звіту.</p>
+      <div class="row" style="margin-bottom: 10px;">
+        <div><b>4 тижні</b><div class="muted">210 ⭐</div></div>
+        <button class="btn" onclick="buySub('4w')">Оплатити 210 ⭐</button>
       </div>
-      <div class="profile-pill" id="headerProfilePill" onclick="switchTab('profile')">
-        Профіль
+      <div class="row">
+        <div><b>12 тижнів</b><div class="muted">590 ⭐</div></div>
+        <button class="btn" onclick="buySub('12w')">Оплатити 590 ⭐</button>
       </div>
     </div>
 
-    <section id="tab-schedule">
-      <div class="card">
-        <div class="progress-top">
-          <span>Прогрес здачі за графіком</span>
-          <strong id="progressLabel">0 / 12 етапів</strong>
-        </div>
-        <div class="progress-bar">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
-      </div>
-
-      <div class="filters">
-        <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">Усі (12)</button>
-        <button class="filter-btn" data-filter="current" onclick="setFilter('current', this)">Поточний</button>
-        <button class="filter-btn" data-filter="paid" onclick="setFilter('paid', this)">Куплені</button>
-      </div>
-
-      <div id="tasksList"></div>
-    </section>
-
-    <section id="tab-profile" class="hidden">
-      <div class="card hidden" id="profileSummaryCard">
-        <div class="profile-summary-head">
-          <div>
-            <div style="font-weight:700; font-size:15px;" id="sumName"></div>
-            <div style="font-size:12px; color:var(--text-secondary);" id="sumSub"></div>
-          </div>
-          <button class="icon-btn" title="Редагувати дані" aria-label="Редагувати дані" onclick="openProfileEdit()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20h9"></path>
-              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
-            </svg>
-          </button>
-        </div>
-        <div class="profile-summary-grid">
-          <div class="profile-kv">
-            <div class="profile-kv-label">Варіант</div>
-            <div class="profile-kv-val" id="sumVariant"></div>
-          </div>
-          <div class="profile-kv">
-            <div class="profile-kv-label">Група</div>
-            <div class="profile-kv-val" id="sumGroup"></div>
-          </div>
-          <div class="profile-kv" style="grid-column: 1 / -1;">
-            <div class="profile-kv-label">Коди літер</div>
-            <div class="profile-kv-val" id="sumCodes"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card" id="profileFormCard">
-        <div style="font-weight:700; margin-bottom:10px;">Дані студента</div>
-        <div class="field-group">
-          <div class="field-label"><span>ПІБ / Ініціали</span><span>допускаються цифри</span></div>
-          <input class="input-field" id="inpName" enterkeyhint="done" maxlength="80" placeholder="Артем І.З." />
-        </div>
-        <div class="field-group">
-          <div class="field-label"><span>Група</span><span>формат: КІ-204</span></div>
-          <input class="input-field" id="inpGroup" enterkeyhint="done" maxlength="6" pattern="[А-ЯІЇЄҐA-Z]{2}-[0-9]{3}" placeholder="КІ-207" />
-        </div>
-        <div class="field-group">
-          <div class="field-label"><span>Варіант</span></div>
-          <input class="input-field" id="inpVariant" enterkeyhint="done" maxlength="10" placeholder="B6" />
-        </div>
-        <div class="field-group">
-          <div class="field-label"><span>Коди літер</span><span>до 40 символів</span></div>
-          <input class="input-field" id="inpCodes" enterkeyhint="done" maxlength="40" placeholder="З=96, А=77, Р=54, Н=76, И=36, Ц=59" />
-        </div>
-        <div class="btn-row">
-          <button class="btn-primary" onclick="saveProfile()">Зберегти дані</button>
-          <button class="btn-secondary hidden" id="cancelEditBtn" style="width:auto; padding:12px 16px;" onclick="cancelProfileEdit()">Скасувати</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="font-weight:700; margin-bottom:10px;">Куплені завдання</div>
-        <div id="purchasedList"></div>
-      </div>
-
-      <details class="faq-box" open>
-        <summary>FAQ та відмова від відповідальності</summary>
-        <div class="faq-text">
-          <p><strong>Чи несе сервіс відповідальність за звіти?</strong> Ні. Матеріали надаються як довідково-навчальні шаблони. Ми не несемо відповідальності за підсумкову оцінку, зауваження викладача чи результати захисту.</p>
-          <p><strong>Чи можна внести правки?</strong> Так, якщо викладач залишив зауваження — надішли їх через картку завдання.</p>
-          <p style="margin-bottom:0;"><strong>Куди приходить файл?</strong> У чат із <strong>@LabsReworkBot</strong> після підтвердження замовлення.</p>
-        </div>
-      </details>
-
-      <div style="margin-top: 12px;">
-        <button class="btn-secondary" type="button" onclick="openTicketModal()">🎫 Написати тікет в адмінку</button>
-      </div>
-    </section>
-
-    <section id="tab-subscription" class="hidden">
-      <div class="sub-card">
-        <div style="font-size:12px; color:var(--accent); font-weight:700;">ЩОТИЖНЕВИЙ АБОНЕМЕНТ</div>
-        <div style="font-size:17px; font-weight:700; margin-top:4px;">Пакет на 4 тижні</div>
-        <div class="sub-price">210 ⭐</div>
-        <ul class="sub-list">
-          <li>4 послідовні етапи РГР за графіком</li>
-          <li>Врахування зауважень викладача</li>
-          <li>Нагадування перед захистом</li>
-        </ul>
-        <button class="btn-secondary" onclick="orderSubscription('4w', 210)">Оформити за 210 ⭐</button>
-      </div>
-
-      <div class="sub-card" style="border-color: var(--accent);">
-        <div style="font-size:12px; color:var(--accent); font-weight:700;">ПОВНИЙ ЦИКЛ</div>
-        <div style="font-size:17px; font-weight:700; margin-top:4px;">Усі 12 тижнів РГР</div>
-        <div class="sub-price">590 ⭐</div>
-        <ul class="sub-list">
-          <li>Усі 12 блоків від 1.3–1.4 до 3.16</li>
-          <li>Пріоритетна підготовка звітів</li>
-          <li>Оперативні правки за зауваженнями</li>
-        </ul>
-        <button class="btn-primary" onclick="orderSubscription('12w', 590)">Оформити за 590 ⭐</button>
-      </div>
-
-      <div class="card" style="font-size:12px; color:var(--text-secondary);">
-        ⚠️ Сервіс не несе відповідальності за результати захисту чи оцінку. Матеріали мають довідково-навчальний характер.
-      </div>
-
-      <div class="card" style="font-size:12px; color:var(--text-secondary);">
-        <div style="font-weight:700; color:var(--text); margin-bottom:6px;">Версії інтерфейсу</div>
-        <div><strong>v10</strong> — параметр paid з URL перезаписує кеш localStorage, щоб не залишались старі блоки.</div>
-        <div style="margin-top:4px;"><strong>v9</strong> — синхронізація версії релізу (+1 до v8) та ведення журналу змін.</div>
-        <div style="margin-top:4px;"><strong>v8</strong> — перенесення оплачених РГР у «Куплені завдання».</div>
-        <div style="margin-top:4px;"><strong>v7</strong> — автоскасування неоплачених рахунків через 5 хв.</div>
-      </div>
-    </section>
-  </div>
-
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="schedule" onclick="switchTab('schedule')">
-      <svg viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="18" rx="3"></rect>
-        <line x1="16" y1="2" x2="16" y2="6"></line>
-        <line x1="8" y1="2" x2="8" y2="6"></line>
-        <line x1="3" y1="10" x2="21" y2="10"></line>
-      </svg>
-      <span>Графік</span>
-    </button>
-    <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">
-      <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="4"></circle>
-        <path d="M4 20c0-4 4-6 8-6s8 2 8 6"></path>
-      </svg>
-      <span>Профіль</span>
-    </button>
-    <button class="nav-btn" data-tab="subscription" onclick="switchTab('subscription')">
-      <svg viewBox="0 0 24 24">
-        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-      </svg>
-      <span>Підписка</span>
-    </button>
-  </nav>
-
-  <div class="modal-backdrop" id="orderModal" onclick="closeModalOnBackdrop(event)">
-    <div class="modal-sheet">
-      <div class="modal-head">
-        <div>
-          <div style="font-weight:700; font-size:16px;" id="modalTitle">Замовлення</div>
-          <div style="font-size:12px; color:var(--text-secondary);" id="modalSubtitle"></div>
-        </div>
-        <button class="close-btn" onclick="closeModal()">✕</button>
-      </div>
-
-      <div class="field-group hidden" id="revisionFieldGroup">
-        <div class="field-label">
-          <span>Коментар / зауваження викладача</span>
-        </div>
-        <textarea
-          class="textarea-field"
-          id="revisionInput"
-          maxlength="800"
-          placeholder="Опиши зауваження або побажання до оформлення..."
-        ></textarea>
-      </div>
-
-      <button class="btn-primary" id="confirmOrderBtn" onclick="confirmOrder()">Оплатити зірками</button>
-      <div style="text-align:center; font-size:11px; color:var(--text-secondary); margin-top:8px;">
-        
-      </div>
+    <div class="card">
+      <h3>День здачі звіту (для активації підписки)</h3>
+      <label class="muted">Обери день тижня здачі</label>
+      <select id="sub-day">
+        <option value="Понеділок">Понеділок</option>
+        <option value="Вівторок">Вівторок</option>
+        <option value="Середа">Середа</option>
+        <option value="Четвер">Четвер</option>
+        <option value="П'ятниця">П'ятниця</option>
+        <option value="Субота">Субота</option>
+      </select>
+      <button class="btn" onclick="saveSubDay()">Підтвердити день і активувати</button>
     </div>
-  </div>
+  </section>
 
-  <div class="modal-backdrop" id="ticketModal" onclick="closeTicketModalOnBackdrop(event)">
-    <div class="modal-sheet">
-      <div class="modal-head">
-        <div>
-          <div style="font-weight:700; font-size:16px;">Тікет в підтримку</div>
-          <div style="font-size:12px; color:var(--text-secondary);">Питання, оплата або проблема з доступом</div>
-        </div>
-        <button class="close-btn" type="button" onclick="closeTicketModal()">✕</button>
-      </div>
-
-      <div class="field-group">
-        <div class="field-label"><span>Тема</span></div>
-        <input
-          class="input-field"
-          id="ticketSubject"
-          enterkeyhint="done"
-          maxlength="80"
-          placeholder="Наприклад: не прийшов файл або питання по оплаті"
-        />
-      </div>
-
-      <div class="field-group">
-        <div class="field-label"><span>Опис проблеми</span></div>
-        <textarea
-          class="textarea-field"
-          id="ticketMessage"
-          maxlength="800"
-          placeholder="Опиши детально, що сталося..."
-        ></textarea>
-      </div>
-
-      <button class="btn-primary" type="button" onclick="sendTicket()">Надіслати тікет</button>
+  <section id="tab-profile" class="hidden">
+    <div class="card">
+      <h3>Дані студента</h3>
+      <input id="p-name" placeholder="ПІБ / Ініціали" />
+      <input id="p-group" placeholder="Група (наприклад, КІ-202)" />
+      <input id="p-variant" placeholder="Варіант" />
+      <input id="p-codes" placeholder="Коди літер" />
+      <button class="btn" onclick="saveProfile()">Зберегти профіль</button>
     </div>
-  </div>
+
+    <div class="card">
+      <h3>Тікет у підтримку</h3>
+      <input id="t-subject" placeholder="Тема" />
+      <textarea id="t-msg" rows="3" placeholder="Опис проблеми"></textarea>
+      <button class="btn secondary" onclick="sendTicket()">Надіслати тікет</button>
+    </div>
+  </section>
 
   <script>
-    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
 
-    function getPaidFromUrlAndStorage() {
-      const params = new URLSearchParams(window.location.search);
-      const rawPaid = params.get("paid");
-      let fromStorage = [];
+    const params = new URLSearchParams(location.search);
+
+    function safeParseJson(raw, fallback) {
+      if (!raw) return fallback;
       try {
-        const saved = JSON.parse(localStorage.getItem("labsrework_paid") || "[]");
-        if (Array.isArray(saved)) fromStorage = saved;
-      } catch {}
-
-      if (rawPaid === null) {
-        return new Set(fromStorage);
-      }
-
-      const fromUrl = Array.from(new Set(
-        rawPaid
-          .split(",")
-          .map(s => s.trim())
-          .filter(Boolean)
-      ));
-      localStorage.setItem("labsrework_paid", JSON.stringify(fromUrl));
-      return new Set(fromUrl);
-    }
-
-    const PAID_CODES = getPaidFromUrlAndStorage();
-
-    const TASKS = [
-      { code: "1.3-1.4", title: "Задачі 1.3, 1.4", count: 2, stars: 70, uah: 60 },
-      { code: "1.5-1.6", title: "Задачі 1.5, 1.6", count: 2, stars: 70, uah: 60 },
-      { code: "4.5-4.8", title: "Задачі 4.5–4.8", count: 4, stars: 115, uah: 100, isCurrentDefault: true },
-      { code: "4.9", title: "Задача 4.9", count: 1, stars: 45, uah: 40 },
-      { code: "2.1", title: "Задача 2.1 (Класи ФАЛ)", count: 1, stars: 45, uah: 40 },
-      { code: "2.2", title: "Задача 2.2", count: 1, stars: 45, uah: 40 },
-      { code: "2.3-2.4", title: "Задачі 2.3–2.4", count: 2, stars: 70, uah: 60 },
-      { code: "3.1-3.4", title: "Задачі 3.1–3.4", count: 4, stars: 115, uah: 100 },
-      { code: "3.5-3.8", title: "Задачі 3.5–3.8", count: 4, stars: 115, uah: 100 },
-      { code: "3.9-3.11", title: "Задачі 3.9–3.11", count: 3, stars: 95, uah: 80 },
-      { code: "3.12-3.15", title: "Задачі 3.12–3.15", count: 4, stars: 115, uah: 100 },
-      { code: "3.16", title: "Задача 3.16", count: 1, stars: 45, uah: 40 }
-    ].map(t => ({
-      ...t,
-      status: PAID_CODES.has(t.code) ? "paid" : (t.isCurrentDefault ? "current" : "upcoming")
-    }));
-
-    const PURCHASED = TASKS
-      .filter(t => t.status === "paid")
-      .map(t => ({
-        code: t.code,
-        title: t.title,
-        orderId: "підтверджено",
-        date: "Оплачено"
-      }));
-
-    let currentFilter = "all";
-    let activeOrder = null;
-
-    function updateProgress() {
-      const done = PURCHASED.length;
-      const total = TASKS.length;
-      const label = document.getElementById("progressLabel");
-      const fill = document.getElementById("progressFill");
-      if (label) label.textContent = `${done} / ${total} етапів`;
-      if (fill) fill.style.width = `${Math.round((done / total) * 100)}%`;
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function sanitizeText(str, maxLen) {
-      return String(str ?? "")
-        .replace(/[\u0000-\u001F\u007F]/g, "")
-        .trim()
-        .slice(0, maxLen);
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 2200);
-    }
-
-    function sendToBot(payload, fallbackMsg) {
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify(payload));
-      } else {
-        showToast(fallbackMsg);
+        return JSON.parse(decodeURIComponent(raw));
+      } catch (_) {
+        try { return JSON.parse(raw); } catch (_) { return fallback; }
       }
     }
 
-    function getSavedProfile() {
-      try {
-        const raw = localStorage.getItem("labsrework_profile");
-        if (!raw) return null;
-        const p = JSON.parse(raw);
-        if (p && p.full_name && p.group_name && p.variant) return p;
-        return null;
-      } catch {
-        return null;
-      }
+    const paidParam = params.get("paid");
+    let paidSet;
+    if (paidParam !== null) {
+      paidSet = new Set(paidParam.split(",").map(s => s.trim()).filter(Boolean));
+      localStorage.setItem("labsrework_paid", JSON.stringify([...paidSet]));
+    } else {
+      paidSet = new Set(JSON.parse(localStorage.getItem("labsrework_paid") || "[]"));
     }
 
-    function renderProfileSummary(profile) {
-      document.getElementById("sumName").textContent = profile.full_name;
-      document.getElementById("sumSub").textContent = "Дані збережено для оформлення робіт";
-      document.getElementById("sumVariant").textContent = profile.variant;
-      document.getElementById("sumGroup").textContent = profile.group_name;
-      document.getElementById("sumCodes").textContent = profile.letter_codes || "—";
-      document.getElementById("headerProfilePill").textContent = `${profile.full_name} · ${profile.group_name}`;
+    const DEFAULT_TASKS = [
+      { code: "1.3-1.4", title: "Блок 1.3–1.4", price: 70 },
+      { code: "1.5-1.6", title: "Блок 1.5–1.6", price: 70 },
+      { code: "4.5-4.8", title: "Блок 4.5–4.8", price: 115 },
+      { code: "4.9", title: "Блок 4.9", price: 45 },
+      { code: "2.1", title: "Блок 2.1", price: 45 },
+      { code: "2.2", title: "Блок 2.2", price: 45 },
+      { code: "2.3-2.4", title: "Блок 2.3–2.4", price: 70 },
+      { code: "3.1-3.4", title: "Блок 3.1–3.4", price: 115 },
+      { code: "3.5-3.8", title: "Блок 3.5–3.8", price: 115 },
+      { code: "3.9-3.11", title: "Блок 3.9–3.11", price: 95 },
+      { code: "3.12-3.15", title: "Блок 3.12–3.15", price: 115 },
+      { code: "3.16", title: "Блок 3.16", price: 45 }
+    ];
 
-      document.getElementById("profileSummaryCard").classList.remove("hidden");
-      document.getElementById("profileFormCard").classList.add("hidden");
+    const catalogParam = safeParseJson(params.get("catalog"), null);
+    let tasks = Array.isArray(catalogParam) && catalogParam.length
+      ? catalogParam
+      : JSON.parse(localStorage.getItem("labsrework_catalog") || "null") || DEFAULT_TASKS;
+    if (Array.isArray(catalogParam) && catalogParam.length) {
+      localStorage.setItem("labsrework_catalog", JSON.stringify(tasks));
     }
 
-    function openProfileEdit() {
-      const saved = getSavedProfile();
-      if (saved) {
-        document.getElementById("inpName").value = saved.full_name;
-        document.getElementById("inpGroup").value = saved.group_name;
-        document.getElementById("inpVariant").value = saved.variant;
-        document.getElementById("inpCodes").value = saved.letter_codes || "";
-        document.getElementById("cancelEditBtn").classList.remove("hidden");
-      }
-      document.getElementById("profileSummaryCard").classList.add("hidden");
-      document.getElementById("profileFormCard").classList.remove("hidden");
+    const serverProfile = safeParseJson(params.get("profile"), null);
+    let profile = serverProfile && typeof serverProfile === "object"
+      ? serverProfile
+      : JSON.parse(localStorage.getItem("labsrework_profile") || "{}");
+    if (serverProfile && typeof serverProfile === "object") {
+      localStorage.setItem("labsrework_profile", JSON.stringify(serverProfile));
     }
 
-    function cancelProfileEdit() {
-      const saved = getSavedProfile();
-      if (saved) renderProfileSummary(saved);
+    const serverSub = safeParseJson(params.get("sub"), null);
+    let subState = serverSub && typeof serverSub === "object"
+      ? serverSub
+      : JSON.parse(localStorage.getItem("labsrework_sub") || "null");
+    if (serverSub && typeof serverSub === "object") {
+      localStorage.setItem("labsrework_sub", JSON.stringify(serverSub));
     }
 
-    function loadProfile() {
-      const saved = getSavedProfile();
-      if (saved) {
-        renderProfileSummary(saved);
-      } else {
-        document.getElementById("profileSummaryCard").classList.add("hidden");
-        document.getElementById("profileFormCard").classList.remove("hidden");
-        document.getElementById("cancelEditBtn").classList.add("hidden");
-        document.getElementById("headerProfilePill").textContent = "Заповнити профіль";
-      }
-    }
-
-    const GROUP_REGEX = /^[А-ЯІЇЄҐA-Z]{2}-\d{3}$/;
-    const LETTER_CODES_REGEX = /^(?=.{1,40}$)[А-ЯІЇЄҐA-Z]=\d{1,3}(?:,\s*[А-ЯІЇЄҐA-Z]=\d{1,3})*$/;
-
-    function normalizeGroupInput(raw) {
-      const cleaned = sanitizeText(raw, 10)
-        .toUpperCase()
-        .replace(/[^А-ЯІЇЄҐA-Z0-9-]/g, "");
-      const compact = cleaned.replace(/-/g, "");
-      if (/^[А-ЯІЇЄҐA-Z]{2}\d{3}$/.test(compact)) {
-        return `${compact.slice(0, 2)}-${compact.slice(2)}`;
-      }
-      return cleaned.slice(0, 6);
-    }
-
-    function saveProfile() {
-      dismissKeyboard();
-      const full_name = sanitizeText(document.getElementById("inpName").value, 80);
-      const group_name = normalizeGroupInput(document.getElementById("inpGroup").value);
-      const variant = sanitizeText(document.getElementById("inpVariant").value, 10).toUpperCase();
-      const letter_codes = sanitizeText(document.getElementById("inpCodes").value, 40).toUpperCase();
-
-      if (!full_name || !group_name || !variant) {
-        showToast("Заповни ПІБ, групу та варіант");
-        return;
-      }
-
-      if (!GROUP_REGEX.test(group_name)) {
-        showToast("Група має бути у форматі КІ-204 або ФН-306");
-        return;
-      }
-
-      if (!letter_codes || !LETTER_CODES_REGEX.test(letter_codes)) {
-        showToast("Коди літер: до 40 симв., як на фоні");
-        return;
-      }
-
-      const profile = {
-        action: "save_profile",
-        full_name,
-        group_name,
-        variant,
-        letter_codes
-      };
-
-      localStorage.setItem("labsrework_profile", JSON.stringify(profile));
-      renderProfileSummary(profile);
-      sendToBot(profile, "Дані збережено");
-    }
-
-    function switchTab(tab) {
-      dismissKeyboard();
-      ["schedule", "profile", "subscription"].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
-      });
-      document.querySelectorAll(".nav-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.tab === tab);
-      });
-    }
-
-    function setFilter(filter, btn) {
-      currentFilter = filter;
-      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      renderTasks();
+    function sendPayload(obj) {
+      const data = JSON.stringify(obj);
+      if (tg) tg.sendData(data);
+      else console.log("sendData:", data);
     }
 
     function renderTasks() {
-      const list = document.getElementById("tasksList");
-      const items = TASKS.filter(t => {
-        if (currentFilter === "current") return t.status === "current";
-        if (currentFilter === "paid") return t.status === "paid";
-        return t.status !== "paid";
-      });
-
-      list.innerHTML = items.map(t => {
-        const isPaid = t.status === "paid";
-        const isCurrent = t.status === "current";
-        const badge = isPaid
-          ? '<span class="badge badge-paid">Куплено</span>'
-          : isCurrent
-            ? '<span class="badge badge-current">Поточний</span>'
-            : '';
-
+      const el = document.getElementById("tab-tasks");
+      el.innerHTML = tasks.map(t => {
+        const isPaid = paidSet.has(t.code);
         return `
-          <div class="task-item ${isCurrent ? "current" : ""}" data-code="${escapeHtml(t.code)}" data-paid="${isPaid ? "1" : "0"}">
+          <div class="card row">
             <div>
-              <div class="task-title">${escapeHtml(t.title)}${badge}</div>
-              <div class="task-meta">Блок ${escapeHtml(t.code)} · ${t.count} задач(і)</div>
+              <div><b>${t.title}</b> <span class="muted">(${t.code})</span></div>
+              <div class="muted">${isPaid ? '<span class="badge">Куплено</span>' : `${t.price} ⭐`}</div>
             </div>
-            <div class="price-box">
-              <div class="price-stars">${isPaid ? "Куплено" : t.stars + " ⭐"}</div>
-              <div class="price-uah">${isPaid ? "у профілі" : t.uah + " грн"}</div>
-            </div>
+            ${
+              isPaid
+                ? `<button class="btn secondary" onclick="redownload('${t.code}')">Файл</button>`
+                : `<button class="btn" onclick="orderTask('${t.code}')">Купити</button>`
+            }
           </div>
         `;
       }).join("");
+    }
 
-      list.querySelectorAll(".task-item").forEach(el => {
-        el.addEventListener("click", () => {
-          if (el.dataset.paid === "1") {
-            showToast("Правки доступні у вкладці Профіль");
-            return;
-          }
-          openOrderModal(el.dataset.code, false);
+    function renderSub() {
+      const el = document.getElementById("sub-status");
+      if (!subState || !subState.status || subState.status === "inactive") {
+        el.innerHTML = "Підписка неактивна.";
+        return;
+      }
+      if (subState.status === "pending_day") {
+        el.innerHTML = `Оплачено (<b>${subState.plan || "4w"}</b>). Обери день здачі нижче для активації.`;
+        return;
+      }
+      const exp = subState.expires_at
+        ? new Date(subState.expires_at * 1000).toLocaleDateString("uk-UA")
+        : "—";
+      el.innerHTML = `<span class="badge">Активна</span> План: <b>${subState.plan || "4w"}</b> · День здачі: <b>${subState.submission_day || "—"}</b> · До: <b>${exp}</b>`;
+      if (subState.submission_day) {
+        document.getElementById("sub-day").value = subState.submission_day;
+      }
+    }
+
+    function orderTask(code) { sendPayload({ action: "order", task_code: code }); }
+    function redownload(code) { sendPayload({ action: "redownload", task_code: code }); }
+    function buySub(plan) { sendPayload({ action: "subscription", plan }); }
+    function saveSubDay() {
+      const submission_day = document.getElementById("sub-day").value;
+      sendPayload({ action: "set_sub_day", submission_day });
+    }
+    function saveProfile() {
+      const nextProfile = {
+        full_name: document.getElementById("p-name").value.trim(),
+        group_name: document.getElementById("p-group").value.trim(),
+        variant: document.getElementById("p-variant").value.trim(),
+        letter_codes: document.getElementById("p-codes").value.trim()
+      };
+      localStorage.setItem("labsrework_profile", JSON.stringify(nextProfile));
+      sendPayload({ action: "save_profile", ...nextProfile });
+    }
+    function sendTicket() {
+      sendPayload({
+        action: "ticket",
+        subject: document.getElementById("t-subject").value.trim() || "Тікет",
+        message: document.getElementById("t-msg").value.trim()
+      });
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        ["tasks", "sub", "profile"].forEach(id => {
+          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== target);
         });
       });
-    }
-
-    function renderPurchased() {
-      const container = document.getElementById("purchasedList");
-      if (!PURCHASED.length) {
-        container.innerHTML = '<div style="font-size:13px; color:var(--text-secondary);">Ще немає куплених завдань.</div>';
-        return;
-      }
-      container.innerHTML = PURCHASED.map(item => `
-        <div class="purchased-card">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${escapeHtml(item.title)}</strong>
-            <span class="badge badge-paid">${escapeHtml(item.date)}</span>
-          </div>
-          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
-            Код: ${escapeHtml(item.code)} · ${escapeHtml(item.orderId)}
-          </div>
-          <div class="purchased-actions">
-            <button class="btn-mini js-rev" data-code="${escapeHtml(item.code)}">Надіслати правки</button>
-            <button class="btn-mini js-dl" data-code="${escapeHtml(item.code)}">Завантажити ще раз</button>
-          </div>
-        </div>
-      `).join("");
-
-      container.querySelectorAll(".js-rev").forEach(btn => {
-        btn.addEventListener("click", () => openOrderModal(btn.dataset.code, true));
-      });
-      container.querySelectorAll(".js-dl").forEach(btn => {
-        btn.addEventListener("click", () => redownload(btn.dataset.code));
-      });
-    }
-
-    function openOrderModal(code, isRevision) {
-      const task = TASKS.find(t => t.code === code);
-      if (!task) return;
-      activeOrder = { code, isRevision, stars: isRevision ? 0 : task.stars };
-
-      document.getElementById("modalTitle").textContent = isRevision
-        ? `Правки: ${task.title}`
-        : `Замовити: ${task.title}`;
-      document.getElementById("modalSubtitle").textContent = `Блок ${task.code} · ${task.count} задач(і)`;
-
-      const revGroup = document.getElementById("revisionFieldGroup");
-      const revInput = document.getElementById("revisionInput");
-      revInput.value = "";
-      if (revGroup) {
-        revGroup.classList.toggle("hidden", !isRevision);
-      }
-
-      document.getElementById("confirmOrderBtn").textContent = isRevision
-        ? "Надіслати правки"
-        : `Оплатити зірками · ${task.stars} ⭐`;
-
-      document.getElementById("orderModal").classList.add("open");
-    }
-
-    function closeModal() {
-      dismissKeyboard();
-      document.getElementById("orderModal").classList.remove("open");
-      activeOrder = null;
-    }
-
-    function closeModalOnBackdrop(e) {
-      if (e.target.id === "orderModal") closeModal();
-    }
-
-    function confirmOrder() {
-      if (!activeOrder) return;
-      const revision_note = activeOrder.isRevision
-        ? sanitizeText(document.getElementById("revisionInput").value, 800)
-        : "";
-
-      if (activeOrder.isRevision && !revision_note) {
-        showToast("Опиши, що потрібно виправити");
-        return;
-      }
-
-      const payload = {
-        action: "order",
-        task_code: activeOrder.code,
-        revision_note,
-        free_revision_request: activeOrder.isRevision,
-        pay_method: activeOrder.isRevision ? "free_revision" : "stars_xtr"
-      };
-
-      sendToBot(
-        payload,
-        activeOrder.isRevision ? "Правки надіслано" : `Рахунок на ${activeOrder.stars} ⭐ сформовано`
-      );
-      closeModal();
-    }
-
-    function redownload(code) {
-      sendToBot({ action: "redownload", task_code: code }, `Запит на повторне завантаження ${code}`);
-    }
-
-    function orderSubscription(plan, stars) {
-      sendToBot(
-        { action: "subscription", plan, stars, pay_method: "stars_xtr" },
-        `Рахунок на підписку ${plan} (${stars} ⭐)`
-      );
-    }
-
-    function openTicketModal() {
-      dismissKeyboard();
-      document.getElementById("ticketSubject").value = "";
-      document.getElementById("ticketMessage").value = "";
-      document.getElementById("ticketModal").classList.add("open");
-    }
-
-    function closeTicketModal() {
-      dismissKeyboard();
-      document.getElementById("ticketModal").classList.remove("open");
-    }
-
-    function closeTicketModalOnBackdrop(e) {
-      if (e.target.id === "ticketModal") closeTicketModal();
-    }
-
-    function sendTicket() {
-      dismissKeyboard();
-      const subject = sanitizeText(document.getElementById("ticketSubject").value, 80);
-      const message = sanitizeText(document.getElementById("ticketMessage").value, 800);
-
-      if (!subject && !message) {
-        showToast("Напиши тему або опис тікета");
-        return;
-      }
-
-      sendToBot(
-        { action: "ticket", subject: subject || "Питання в підтримку", message },
-        "Тікет сформовано"
-      );
-      closeTicketModal();
-    }
-
-    function dismissKeyboard() {
-      const active = document.activeElement;
-      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
-        active.blur();
-      }
-    }
-
-    document.addEventListener("pointerdown", (e) => {
-      const target = e.target;
-      if (!target || !(target instanceof Element)) return;
-      if (target.closest("input, textarea, button, summary, a, .profile-pill, .task-item")) {
-        return;
-      }
-      dismissKeyboard();
-    }, { passive: true });
-
-    ["inpName", "inpGroup", "inpVariant", "inpCodes", "ticketSubject"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          el.blur();
-        }
-      });
     });
 
-    const inpGroupEl = document.getElementById("inpGroup");
-    inpGroupEl.addEventListener("input", () => {
-      inpGroupEl.value = normalizeGroupInput(inpGroupEl.value);
-    });
+    if (profile.full_name) document.getElementById("p-name").value = profile.full_name;
+    if (profile.group_name) document.getElementById("p-group").value = profile.group_name;
+    if (profile.variant) document.getElementById("p-variant").value = profile.variant;
+    if (profile.letter_codes) document.getElementById("p-codes").value = profile.letter_codes;
 
-    updateProgress();
-    loadProfile();
     renderTasks();
-    renderPurchased();
+    renderSub();
   </script>
 </body>
 </html>
