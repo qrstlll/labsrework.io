@@ -2,182 +2,217 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>LabsRework</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0f1115;
-      --card: #171a21;
+      --bg: #0b0d12;
+      --surface: #121620;
+      --surface-2: #181d2b;
       --text: #eef2f7;
-      --muted: #9aa4b2;
-      --accent: #4f8cff;
+      --muted: #8f9bb0;
+      --line: rgba(255, 255, 255, 0.08);
+      --accent: #5b8cff;
+      --accent-2: #7c5cff;
       --ok: #22c55e;
-      --border: #262b36;
+      --warn: #f59e0b;
+      --radius: 16px;
     }
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
+      padding: 0;
+      background: radial-gradient(circle at top right, rgba(124, 92, 255, 0.14), transparent 45%), var(--bg);
       color: var(--text);
-      padding: 14px 14px 84px;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
     }
-    .banner {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fde68a;
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      margin-bottom: 12px;
+    .app { max-width: 680px; margin: 0 auto; padding: 14px 14px 90px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 16px; border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(91, 140, 255, 0.16), rgba(124, 92, 255, 0.10));
+      border: 1px solid var(--line); margin-bottom: 12px;
     }
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: 0.2px; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line); color: #dbe5ff;
+      white-space: nowrap;
     }
-    .tab {
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 8px;
-      border-radius: 10px;
-      font-weight: 600;
-      cursor: pointer;
+    .holiday-box {
+      padding: 11px 14px; border-radius: 14px; margin-bottom: 12px;
+      background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.30);
+      color: #fde68a; font-size: 13px; line-height: 1.45;
     }
-    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .nav {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;
+    }
+    .nav button {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--line);
+      border-radius: 12px; padding: 10px 8px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .nav button.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; border-color: transparent;
+    }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px; margin-bottom: 10px;
     }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .badge {
-      font-size: 12px;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(34, 197, 94, 0.16);
-      color: #86efac;
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .task-code { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .task-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .price-tag {
+      font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap;
     }
+    .price-tag.paid { color: #86efac; background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.35); }
+    .actions { display: flex; gap: 8px; margin-top: 12px; }
     .btn {
-      background: var(--accent);
-      color: #fff;
-      border: 0;
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-weight: 600;
-      cursor: pointer;
+      flex: 1; border: 0; border-radius: 12px; padding: 10px 12px; font-weight: 700;
+      font-size: 13px; cursor: pointer; color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
     }
-    .btn.secondary { background: #242936; color: var(--text); }
-    input, select, textarea {
-      width: 100%;
-      background: #10131a;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-top: 6px;
+    .btn.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+      font-size: 14px; outline: none; font-family: inherit;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+    .sub-plan {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line);
       margin-bottom: 10px;
-      font-family: inherit;
     }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="banner">
-    🏖 <b>Канікули:</b> поточний звіт тимчасово приховано. Здачі з цієї дисципліни відбуваються щотижня.
-  </div>
-
-  <div class="tabs">
-    <button class="tab active" data-tab="tasks">Завдання</button>
-    <button class="tab" data-tab="sub">Підписка</button>
-    <button class="tab" data-tab="profile">Профіль</button>
-  </div>
-
-  <section id="tab-tasks"></section>
-
-  <section id="tab-sub" class="hidden">
-    <div class="card">
-      <h3>Стан підписки</h3>
-      <div id="sub-status" class="muted">Неактивна</div>
-    </div>
-
-    <div class="card">
-      <h3>Оплата підписки</h3>
-      <p class="muted">Підписка активується після оплати Stars і вказання дня здачі звіту.</p>
-      <div class="row" style="margin-bottom: 10px;">
-        <div><b>4 тижні</b><div class="muted">210 ⭐</div></div>
-        <button class="btn" onclick="buySub('4w')">Оплатити 210 ⭐</button>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <div class="brand-title">LabsRework</div>
+        <div class="brand-sub">РГР · Telegram Stars · Sync v12</div>
       </div>
-      <div class="row">
-        <div><b>12 тижнів</b><div class="muted">590 ⭐</div></div>
-        <button class="btn" onclick="buySub('12w')">Оплатити 590 ⭐</button>
+      <div class="pill" id="sync-pill">SYNC OK</div>
+    </div>
+
+    <div class="holiday-box">
+      <b>Канікули:</b> поточний звіт тимчасово приховано. Здачі з цієї дисципліни — щотижня.
+    </div>
+
+    <div class="nav">
+      <button class="active" data-view="catalog">Каталог</button>
+      <button data-view="sub">Підписка</button>
+      <button data-view="profile">Профіль</button>
+    </div>
+
+    <div id="view-catalog"></div>
+
+    <div id="view-sub" class="hidden">
+      <div class="card">
+        <div class="task-title" style="margin-bottom:6px;">Статус підписки</div>
+        <div class="muted" id="sub-box">Перевірка...</div>
+      </div>
+
+      <div class="card">
+        <div class="task-title" style="margin-bottom:10px;">Пакети підписки</div>
+        <div class="sub-plan">
+          <div>
+            <b>4 тижні (4 етапи РГР)</b>
+            <div class="muted">Активація після оплати та вибору дня здачі</div>
+          </div>
+          <button class="btn" style="flex:0 0 auto;" onclick="sendData({action:'subscription',plan:'4w'})">210 ⭐</button>
+        </div>
+        <div class="sub-plan">
+          <div>
+            <b>12 тижнів (повний цикл)</b>
+            <div class="muted">Активація після оплати та вибору дня здачі</div>
+          </div>
+          <button class="btn" style="flex:0 0 auto;" onclick="sendData({action:'subscription',plan:'12w'})">590 ⭐</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="task-title" style="margin-bottom:8px;">День здачі звіту</div>
+        <div class="field">
+          <label for="sub-day">Обери день тижня (зберігається за твоїм ID)</label>
+          <select id="sub-day">
+            <option value="Понеділок">Понеділок</option>
+            <option value="Вівторок">Вівторок</option>
+            <option value="Середа">Середа</option>
+            <option value="Четвер">Четвер</option>
+            <option value="П'ятниця">П'ятниця</option>
+            <option value="Субота">Субота</option>
+          </select>
+        </div>
+        <button class="btn" onclick="confirmSubDay()">Підтвердити день і активувати</button>
       </div>
     </div>
 
-    <div class="card">
-      <h3>День здачі звіту (для активації підписки)</h3>
-      <label class="muted">Обери день тижня здачі</label>
-      <select id="sub-day">
-        <option value="Понеділок">Понеділок</option>
-        <option value="Вівторок">Вівторок</option>
-        <option value="Середа">Середа</option>
-        <option value="Четвер">Четвер</option>
-        <option value="П'ятниця">П'ятниця</option>
-        <option value="Субота">Субота</option>
-      </select>
-      <button class="btn" onclick="saveSubDay()">Підтвердити день і активувати</button>
-    </div>
-  </section>
+    <div id="view-profile" class="hidden">
+      <div class="card">
+        <div class="task-title" style="margin-bottom:10px;">Особисті дані (екстра-синхронізація)</div>
+        <div class="field">
+          <label for="p-name">ПІБ / Ініціали</label>
+          <input id="p-name" placeholder="Волошин Д.В." />
+        </div>
+        <div class="field">
+          <label for="p-group">Група</label>
+          <input id="p-group" placeholder="КІ-202" />
+        </div>
+        <div class="field">
+          <label for="p-variant">Варіант</label>
+          <input id="p-variant" placeholder="12" />
+        </div>
+        <div class="field">
+          <label for="p-codes">Коди літер</label>
+          <input id="p-codes" placeholder="АБВ" />
+        </div>
+        <button class="btn" onclick="saveProfile()">Зберегти та синхронізувати</button>
+      </div>
 
-  <section id="tab-profile" class="hidden">
-    <div class="card">
-      <h3>Дані студента</h3>
-      <input id="p-name" placeholder="ПІБ / Ініціали" />
-      <input id="p-group" placeholder="Група (наприклад, КІ-202)" />
-      <input id="p-variant" placeholder="Варіант" />
-      <input id="p-codes" placeholder="Коди літер" />
-      <button class="btn" onclick="saveProfile()">Зберегти профіль</button>
+      <div class="card">
+        <div class="task-title" style="margin-bottom:10px;">Тікет у підтримку</div>
+        <div class="field">
+          <label for="t-subj">Тема</label>
+          <input id="t-subj" placeholder="Питання по звіту" />
+        </div>
+        <div class="field">
+          <label for="t-body">Повідомлення</label>
+          <textarea id="t-body" rows="3" placeholder="Опиши запит..."></textarea>
+        </div>
+        <button class="btn ghost" onclick="sendTicket()">Надіслати тікет</button>
+      </div>
     </div>
-
-    <div class="card">
-      <h3>Тікет у підтримку</h3>
-      <input id="t-subject" placeholder="Тема" />
-      <textarea id="t-msg" rows="3" placeholder="Опис проблеми"></textarea>
-      <button class="btn secondary" onclick="sendTicket()">Надіслати тікет</button>
-    </div>
-  </section>
+  </div>
 
   <script>
     const tg = window.Telegram?.WebApp;
     if (tg) { tg.ready(); tg.expand(); }
 
     const params = new URLSearchParams(location.search);
-
-    function safeParseJson(raw, fallback) {
+    const parseJsonParam = (key, fallback) => {
+      const raw = params.get(key);
       if (!raw) return fallback;
-      try {
-        return JSON.parse(decodeURIComponent(raw));
-      } catch (_) {
-        try { return JSON.parse(raw); } catch (_) { return fallback; }
-      }
-    }
+      try { return JSON.parse(decodeURIComponent(raw)); }
+      catch (_) { try { return JSON.parse(raw); } catch (_) { return fallback; } }
+    };
 
     const paidParam = params.get("paid");
-    let paidSet;
-    if (paidParam !== null) {
-      paidSet = new Set(paidParam.split(",").map(s => s.trim()).filter(Boolean));
-      localStorage.setItem("labsrework_paid", JSON.stringify([...paidSet]));
-    } else {
-      paidSet = new Set(JSON.parse(localStorage.getItem("labsrework_paid") || "[]"));
-    }
+    const paidSet = paidParam !== null
+      ? new Set(paidParam.split(",").map(s => s.trim()).filter(Boolean))
+      : new Set(JSON.parse(localStorage.getItem("lr_paid") || "[]"));
+    if (paidParam !== null) localStorage.setItem("lr_paid", JSON.stringify([...paidSet]));
 
-    const DEFAULT_TASKS = [
+    const DEFAULT_CATALOG = [
       { code: "1.3-1.4", title: "Блок 1.3–1.4", price: 70 },
       { code: "1.5-1.6", title: "Блок 1.5–1.6", price: 70 },
       { code: "4.5-4.8", title: "Блок 4.5–4.8", price: 115 },
@@ -192,107 +227,100 @@
       { code: "3.16", title: "Блок 3.16", price: 45 }
     ];
 
-    const catalogParam = safeParseJson(params.get("catalog"), null);
-    let tasks = Array.isArray(catalogParam) && catalogParam.length
-      ? catalogParam
-      : JSON.parse(localStorage.getItem("labsrework_catalog") || "null") || DEFAULT_TASKS;
-    if (Array.isArray(catalogParam) && catalogParam.length) {
-      localStorage.setItem("labsrework_catalog", JSON.stringify(tasks));
+    const paramCatalog = parseJsonParam("catalog", null);
+    const catalog = Array.isArray(paramCatalog) && paramCatalog.length
+      ? paramCatalog
+      : JSON.parse(localStorage.getItem("lr_catalog") || "null") || DEFAULT_CATALOG;
+    if (Array.isArray(paramCatalog) && paramCatalog.length) localStorage.setItem("lr_catalog", JSON.stringify(catalog));
+
+    const paramProfile = parseJsonParam("profile", null);
+    const profile = paramProfile && typeof paramProfile === "object"
+      ? paramProfile
+      : JSON.parse(localStorage.getItem("lr_profile") || "{}");
+    if (paramProfile && typeof paramProfile === "object") localStorage.setItem("lr_profile", JSON.stringify(profile));
+
+    const paramSub = parseJsonParam("sub", null);
+    const subData = paramSub && typeof paramSub === "object"
+      ? paramSub
+      : JSON.parse(localStorage.getItem("lr_sub") || "null");
+    if (paramSub && typeof paramSub === "object") localStorage.setItem("lr_sub", JSON.stringify(subData));
+
+    function sendData(payload) {
+      const raw = JSON.stringify(payload);
+      if (tg) tg.sendData(raw);
+      else console.log("sendData:", raw);
     }
 
-    const serverProfile = safeParseJson(params.get("profile"), null);
-    let profile = serverProfile && typeof serverProfile === "object"
-      ? serverProfile
-      : JSON.parse(localStorage.getItem("labsrework_profile") || "{}");
-    if (serverProfile && typeof serverProfile === "object") {
-      localStorage.setItem("labsrework_profile", JSON.stringify(serverProfile));
-    }
-
-    const serverSub = safeParseJson(params.get("sub"), null);
-    let subState = serverSub && typeof serverSub === "object"
-      ? serverSub
-      : JSON.parse(localStorage.getItem("labsrework_sub") || "null");
-    if (serverSub && typeof serverSub === "object") {
-      localStorage.setItem("labsrework_sub", JSON.stringify(serverSub));
-    }
-
-    function sendPayload(obj) {
-      const data = JSON.stringify(obj);
-      if (tg) tg.sendData(data);
-      else console.log("sendData:", data);
-    }
-
-    function renderTasks() {
-      const el = document.getElementById("tab-tasks");
-      el.innerHTML = tasks.map(t => {
-        const isPaid = paidSet.has(t.code);
+    function renderCatalog() {
+      const wrap = document.getElementById("view-catalog");
+      wrap.innerHTML = catalog.map(item => {
+        const bought = paidSet.has(item.code);
         return `
-          <div class="card row">
-            <div>
-              <div><b>${t.title}</b> <span class="muted">(${t.code})</span></div>
-              <div class="muted">${isPaid ? '<span class="badge">Куплено</span>' : `${t.price} ⭐`}</div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="task-code">БЛОК ${item.code}</div>
+                <div class="task-title">${item.title}</div>
+              </div>
+              <div class="price-tag ${bought ? "paid" : ""}">${bought ? "КУПЛЕНО" : `${item.price} ⭐`}</div>
             </div>
-            ${
-              isPaid
-                ? `<button class="btn secondary" onclick="redownload('${t.code}')">Файл</button>`
-                : `<button class="btn" onclick="orderTask('${t.code}')">Купити</button>`
-            }
+            <div class="actions">
+              ${
+                bought
+                  ? `<button class="btn ghost" onclick="sendData({action:'redownload',task_code:'${item.code}'})">Запитати файл</button>`
+                  : `<button class="btn" onclick="sendData({action:'order',task_code:'${item.code}'})">Оплатити ${item.price} ⭐</button>`
+              }
+            </div>
           </div>
         `;
       }).join("");
     }
 
     function renderSub() {
-      const el = document.getElementById("sub-status");
-      if (!subState || !subState.status || subState.status === "inactive") {
-        el.innerHTML = "Підписка неактивна.";
+      const box = document.getElementById("sub-box");
+      if (!subData || !subData.status || subData.status === "inactive") {
+        box.textContent = "Підписка неактивна.";
         return;
       }
-      if (subState.status === "pending_day") {
-        el.innerHTML = `Оплачено (<b>${subState.plan || "4w"}</b>). Обери день здачі нижче для активації.`;
+      if (subData.status === "pending_day") {
+        box.innerHTML = `Оплачено (<b>${subData.plan || "4w"}</b>). Обери день здачі нижче для активації.`;
         return;
       }
-      const exp = subState.expires_at
-        ? new Date(subState.expires_at * 1000).toLocaleDateString("uk-UA")
-        : "—";
-      el.innerHTML = `<span class="badge">Активна</span> План: <b>${subState.plan || "4w"}</b> · День здачі: <b>${subState.submission_day || "—"}</b> · До: <b>${exp}</b>`;
-      if (subState.submission_day) {
-        document.getElementById("sub-day").value = subState.submission_day;
-      }
+      const exp = subData.expires_at ? new Date(subData.expires_at * 1000).toLocaleDateString("uk-UA") : "—";
+      box.innerHTML = `Активна · <b>${subData.plan || "4w"}</b> · День здачі: <b>${subData.submission_day || "—"}</b> · До: <b>${exp}</b>`;
+      if (subData.submission_day) document.getElementById("sub-day").value = subData.submission_day;
     }
 
-    function orderTask(code) { sendPayload({ action: "order", task_code: code }); }
-    function redownload(code) { sendPayload({ action: "redownload", task_code: code }); }
-    function buySub(plan) { sendPayload({ action: "subscription", plan }); }
-    function saveSubDay() {
-      const submission_day = document.getElementById("sub-day").value;
-      sendPayload({ action: "set_sub_day", submission_day });
+    function confirmSubDay() {
+      sendData({ action: "set_sub_day", submission_day: document.getElementById("sub-day").value });
     }
+
     function saveProfile() {
-      const nextProfile = {
+      const next = {
         full_name: document.getElementById("p-name").value.trim(),
         group_name: document.getElementById("p-group").value.trim(),
         variant: document.getElementById("p-variant").value.trim(),
         letter_codes: document.getElementById("p-codes").value.trim()
       };
-      localStorage.setItem("labsrework_profile", JSON.stringify(nextProfile));
-      sendPayload({ action: "save_profile", ...nextProfile });
+      localStorage.setItem("lr_profile", JSON.stringify(next));
+      sendData({ action: "save_profile", ...next });
     }
+
     function sendTicket() {
-      sendPayload({
+      sendData({
         action: "ticket",
-        subject: document.getElementById("t-subject").value.trim() || "Тікет",
-        message: document.getElementById("t-msg").value.trim()
+        subject: document.getElementById("t-subj").value.trim() || "Тікет",
+        message: document.getElementById("t-body").value.trim()
       });
     }
 
-    document.querySelectorAll(".tab").forEach(btn => {
+    document.querySelectorAll(".nav button").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        const target = btn.dataset.tab;
-        ["tasks", "sub", "profile"].forEach(id => {
-          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== target);
+        const v = btn.dataset.view;
+        ["catalog", "sub", "profile"].forEach(name => {
+          document.getElementById(`view-${name}`).classList.toggle("hidden", name !== v);
         });
       });
     });
@@ -302,7 +330,7 @@
     if (profile.variant) document.getElementById("p-variant").value = profile.variant;
     if (profile.letter_codes) document.getElementById("p-codes").value = profile.letter_codes;
 
-    renderTasks();
+    renderCatalog();
     renderSub();
   </script>
 </body>
