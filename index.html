@@ -573,6 +573,28 @@
         <div id="purchasedList"></div>
       </div>
 
+      <div class="card" id="promoCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="font-weight:700;">Промокод (-50% на 1 звіт)</div>
+          <span class="badge badge-paid hidden" id="promoBadge">Активовано</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;" id="promoHint">
+          До 6 літер/цифр. Можна застосувати 1 раз у профілі.
+        </div>
+        <div class="btn-row" style="margin-top:0;">
+          <input
+            class="input-field"
+            id="inpPromo"
+            maxlength="6"
+            placeholder="НАПР. VIP50"
+            style="text-transform:uppercase;"
+          />
+          <button class="btn-primary" id="applyPromoBtn" type="button" style="width:auto; padding:11px 16px;" onclick="applyPromoCode()">
+            Застосувати
+          </button>
+        </div>
+      </div>
+
       <details class="faq-box" open>
         <summary>FAQ та відмова від відповідальності</summary>
         <div class="faq-text">
@@ -793,6 +815,18 @@
     }
 
     syncProfileFromUrl();
+
+    function getActivePromo() {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = sanitizeText((params.get("promo") || "").toUpperCase(), 6).replace(/[^A-ZА-ЯІЇЄҐ0-9]/g, "");
+      if (fromUrl) {
+        localStorage.setItem("labsrework_promo", fromUrl);
+        return fromUrl;
+      }
+      return sanitizeText((localStorage.getItem("labsrework_promo") || "").toUpperCase(), 6);
+    }
+
+    let ACTIVE_PROMO = getActivePromo();
 
     function getPaidFromUrlAndStorage() {
       const params = new URLSearchParams(window.location.search);
@@ -1059,12 +1093,15 @@
     function openOrderModal(code, isRevision) {
       const task = TASKS.find(t => t.code === code);
       if (!task) return;
-      activeOrder = { code, isRevision, stars: isRevision ? 0 : task.stars };
+      const discounted = !isRevision && ACTIVE_PROMO ? Math.max(1, Math.ceil(task.stars * 0.5)) : task.stars;
+      activeOrder = { code, isRevision, stars: isRevision ? 0 : discounted };
 
       document.getElementById("modalTitle").textContent = isRevision
         ? `Правки: ${task.title}`
         : `Замовити: ${task.title}`;
-      document.getElementById("modalSubtitle").textContent = `Блок ${task.code} · ${task.count} задач(і)`;
+      document.getElementById("modalSubtitle").textContent = ACTIVE_PROMO && !isRevision
+        ? `Блок ${task.code} · промокод ${ACTIVE_PROMO} (-50%)`
+        : `Блок ${task.code} · ${task.count} задач(і)`;
 
       const revGroup = document.getElementById("revisionFieldGroup");
       const revInput = document.getElementById("revisionInput");
@@ -1073,7 +1110,7 @@
 
       document.getElementById("confirmOrderBtn").textContent = isRevision
         ? "Надіслати правки"
-        : `Оплатити зірками · ${task.stars} ⭐`;
+        : `Оплатити зірками · ${discounted} ⭐`;
 
       document.getElementById("orderModal").classList.add("open");
     }
@@ -1245,10 +1282,46 @@
       inpGroupEl.value = normalizeGroupInput(inpGroupEl.value);
     });
 
+    function renderPromoState() {
+      const inp = document.getElementById("inpPromo");
+      const btn = document.getElementById("applyPromoBtn");
+      const badge = document.getElementById("promoBadge");
+      const hint = document.getElementById("promoHint");
+      if (!inp || !btn || !badge || !hint) return;
+      if (ACTIVE_PROMO) {
+        inp.value = ACTIVE_PROMO;
+        inp.disabled = true;
+        btn.disabled = true;
+        badge.classList.remove("hidden");
+        badge.textContent = `Активовано: ${ACTIVE_PROMO}`;
+        hint.textContent = "Знижка 50% застосується до наступного замовлення звіту.";
+      } else {
+        inp.disabled = false;
+        btn.disabled = false;
+        badge.classList.add("hidden");
+        hint.textContent = "До 6 літер/цифр. Можна застосувати 1 раз у профілі.";
+      }
+    }
+
+    function applyPromoCode() {
+      dismissKeyboard();
+      const inp = document.getElementById("inpPromo");
+      const code = sanitizeText((inp.value || "").toUpperCase(), 6).replace(/[^A-ZА-ЯІЇЄҐ0-9]/g, "");
+      if (!code || code.length > 6) {
+        showToast("Промокод має бути до 6 літер/цифр");
+        return;
+      }
+      ACTIVE_PROMO = code;
+      localStorage.setItem("labsrework_promo", code);
+      renderPromoState();
+      sendToBot({ action: "apply_promo", code }, `Промокод ${code} надіслано`);
+    }
+
     updateProgress();
     loadProfile();
     renderTasks();
     renderPurchased();
+    renderPromoState();
   </script>
 </body>
 </html>
