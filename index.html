@@ -19,7 +19,7 @@
       --warn-soft: rgba(245, 158, 11, 0.14);
     }
 
-- {
+    * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -818,12 +818,26 @@
 
     function getActivePromo() {
       const params = new URLSearchParams(window.location.search);
-      const fromUrl = sanitizeText((params.get("promo") || "").toUpperCase(), 6).replace(/[^A-ZА-ЯІЇЄҐ0-9]/g, "");
-      if (fromUrl) {
-        localStorage.setItem("labsrework_promo", fromUrl);
-        return fromUrl;
+      if (params.has("promo")) {
+        const raw = (params.get("promo") || "").trim();
+        if (!raw || raw.toLowerCase() === "none") {
+          localStorage.removeItem("labsrework_promo");
+          return "";
+        }
+        const fromUrl = sanitizeText(raw.toUpperCase(), 6).replace(/[^A-ZА-ЯІЇЄҐ0-9]/g, "");
+        if (fromUrl && fromUrl !== "NONE") {
+          localStorage.setItem("labsrework_promo", fromUrl);
+          return fromUrl;
+        }
+        localStorage.removeItem("labsrework_promo");
+        return "";
       }
-      return sanitizeText((localStorage.getItem("labsrework_promo") || "").toUpperCase(), 6);
+      const saved = sanitizeText((localStorage.getItem("labsrework_promo") || "").toUpperCase(), 6);
+      if (!saved || saved === "NONE") {
+        localStorage.removeItem("labsrework_promo");
+        return "";
+      }
+      return saved;
     }
 
     let ACTIVE_PROMO = getActivePromo();
@@ -1311,10 +1325,7 @@
         showToast("Промокод має бути до 6 літер/цифр");
         return;
       }
-      ACTIVE_PROMO = code;
-      localStorage.setItem("labsrework_promo", code);
-      renderPromoState();
-      sendToBot({ action: "apply_promo", code }, `Промокод ${code} надіслано`);
+      sendToBot({ action: "apply_promo", code }, `Промокод ${code} надіслано на перевірку`);
     }
 
     updateProgress();
